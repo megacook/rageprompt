@@ -327,7 +327,7 @@ function race(c, t, ff, out) {
 S.build = function (st, api) {
   var MSG = 'a neon racing game in the rain. dodge the traffic, grab the boosts', T = 20;
   var LN = [['Lead', 'l', 'Plan: three lanes, rain, headlights, a boost meter', 4.8], ['Builder', 's', 'Painting the world', 5.6], ['Builder', 's', 'Adding the player', 7.5],
-    ['Builder', 's', 'Adding danger and goals', 9.5], ['Artist', 'p', 'Neon signs and wet reflections', 11.4], ['Tester', 'm', 'Played it. Happy with it', 15.2]];
+    ['Builder', 's', 'Adding danger and goals', 9.5], ['Artist', 'p', 'Neon signs and wet reflections', 11.4], ['Tester', 'm', 'Played it through and it works', 15.2]];
   var ROLE = { Lead: 0, Builder: 1, Artist: 1, Tester: 2 }, lastT = 0;
   var win = h('div.w', st), bar = h('div.bar', win); h('i', bar); h('i', bar); h('i', bar);
   var tt = h('span.tt', bar, 'New game'), bd = h('div.bd', win), chat = h('div.chat', bd), msgs = h('div.msgs', chat), inn = h('div.in', msgs);
@@ -676,7 +676,7 @@ S.covers = function (st, api) {
 S.usage = function (st, api) {
   var pn = h('div.pn', st), hd = h('div.hd', pn, 'Usage'); h('span.eg', hd, 'Example figures');
   var R = [['Claude', '% left'], ['ChatGPT', '% left'], ['DeepSeek', 'Credit left']].map(function (r) { var e = h('div.row', pn); h('span.nm', e, r[0]); h('i.live', e); var b = h('i.bar', e), f = h('i', b), v = h('span.v', e); return [e, f, v]; });
-  var note = h('div.note.pop', st); h('i.wd', note); h('span', note, 'Claude has run out of allowance. ChatGPT is taking over.');
+  var note = h('div.note.pop', st); h('i.wd', note); h('span', note, 'Claude has used up its limit for now, so ChatGPT is taking over.');
   return {
     T: 14, still: 10.5, cam: [[0, 1, 50, 50], [2, 1.08, 48.5, 47.5], [7.6, 1.08, 49, 48], [9, 1.05, 50, 51], [12.6, 1.05, 50, 51], [14, 1, 50, 50]],
     update: function (t) {
