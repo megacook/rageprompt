@@ -1,8 +1,6 @@
 // Library: featured carousel, row arrows, header on scroll, and the theater player on game pages.
-import { splashes } from '/a/paint.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const top = $('.top'), onScroll = () => top.classList.toggle('solid', scrollY > 40); addEventListener('scroll', onScroll, { passive: true }); onScroll();
-splashes('.wet', [['#1b1233', '#3a2060', '#7c3f86', '#e58fb0', '#ffd3c4'], ['#0c1630', '#1f2d66', '#3658a0', '#6fb4e0', '#8fe6e0'], ['#1d1430', '#47264f', '#97494f', '#eda565', '#ffe2a0']]);
 
 // Featured carousel
 const hero = $('.hero:not(.one)');

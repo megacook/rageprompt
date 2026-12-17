@@ -348,7 +348,8 @@ async function makeCover(q) {
   await say(r.who, `Here’s a cover for ${g.name}.${plain ? ' ' + plain.slice(0, 200) : ''}`, { cover });
 }
 // Everyone reads the same chat.
-const chat = n => W().messages.filter(m => m.text).slice(-n).map(m => `${m.who === 'you' ? 'Player' : m.who === 'room' ? 'App' : friend(m.who)}: ${m.text.slice(0, 600)}`).join('\n');
+const chat = n => W().messages.filter(m => m.text).slice(-(n + 8)) // every teammate speaks now, so look back a little further
+  .map(m => `${m.who === 'you' ? 'Player' : m.who === 'room' ? 'App' : friend(m.who)}: ${m.text.slice(0, 600)}`).join('\n');
 // Things the player said while they were working. Handed to whoever works next.
 const readNotes = () => { const n = room.notes.splice(0); for (const x of n) if (x.m) { delete x.m.wait; out('read', { at: x.m.at }); } return n; };
 const takeNotes = () => { const n = readNotes(); return n.length ? `The player cut in while you were working. This comes first:\n${n.map(x => '- ' + x.text).join('\n')}\n\n` : ''; };
@@ -382,16 +383,9 @@ async function yell({ text, rage, said, m: queued }) {
   sync();
   let order = text, plan = { asks: [], jobs: [] };
 
-  // One player message gets at most one AI message. Whatever else is said about it
-  // (helper notes, the Builder's result after someone else answered, fixes) goes in that message's Details.
-  // The Tester's FIX is the only other voice, and only when it finds a real problem.
-  let reply = null, held = [];
-  const answer = async (who, line, extra = {}) => {
-    if (!reply) { reply = await say(who, line, { ...extra, more: [extra.more, ...held].filter(Boolean).join('\n\n') }); held = []; return; }
-    reply.more = [reply.more, `${friend(who)}: ${line}${extra.more ? '\n' + extra.more : ''}`].filter(Boolean).join('\n\n');
-    if (extra.tool && !reply.tool) reply.tool = extra.tool;
-    await keep(g); if (g === room.game) send('edit', { m: reply });
-  };
+  // The team talks it through in the chat: every AI turn is its own message, with who said it and in what role.
+  // The plain line shows; the technical part (file lists, code notes, the Builder's order) folds under its Details.
+  const answer = (who, line, extra = {}) => say(who, line, { role: extra.role || team().find(m => m.seat === who)?.role, ...extra });
 
   // Spoken to by name: only that AI answers. A question to the room: only the Lead (or, if it can't, the Builder).
   // The answerer hands the Builder an order only if a change is needed.
@@ -403,7 +397,7 @@ async function yell({ text, rage, said, m: queued }) {
     if (stopped()) { await say('room', 'Stopped.'); return; }
     if (!r.ok) { await say('room', `${friend(named)} couldn't answer: ${String(r.error).slice(0, 160)}`); return; }
     const want = r.text.match(/^\W*BUILD:\s*([\s\S]+)$/m)?.[1].trim();
-    await answer(r.who || named, clean(r.text.replace(/^\W*BUILD:[\s\S]*$/m, '')).slice(0, 500) || 'On it.');
+    await answer(r.who || named, clean(r.text.replace(/^\W*BUILD:[\s\S]*$/m, '')).slice(0, 500) || 'On it.', { role: team().find(m => m.seat === named)?.role });
     if (!want) return;
     order = `${want}\n\nThe player's own words: ${text}`;
   }
@@ -419,12 +413,17 @@ async function yell({ text, rage, said, m: queued }) {
     if (stopped()) { await say('room', 'Stopped.'); return; }
     if (r.ok) {
       const one = k => r.text.match(new RegExp(`^\\W*${k}:\\s*(.+)$`, 'm'))?.[1].trim();
-      const q = one('QUESTION'); if (q) { await answer(r.who || lead, clean(q)); return; } // they answer, then it builds
+      const q = one('QUESTION'); if (q) { await answer(r.who || lead, clean(q), { role: 'lead' }); return; } // they answer, then it builds
       const brief = r.text.match(/BRIEF:\s*([\s\S]*?)(?=^\W*(?:ASK|JOB|SAY|QUESTION):|(?![\s\S]))/m)?.[1].trim();
       const lines = k => [...r.text.matchAll(new RegExp(`^\\W*${k}:\\s*([a-z]+)\\s*\\|\\s*(.+)$`, 'gm'))].map(m => ({ role: m[1], text: m[2].trim() })).filter(x => !['lead', 'builder'].includes(x.role) && holds(x.role).some(usable));
       const most = team().length; // safety ceiling: everyone on the team, once
       plan.asks = lines('ASK').filter((x, i, a) => a.findIndex(y => y.role === x.role) === i).slice(0, most); plan.jobs = lines('JOB').filter(x => x.role === 'artist' || x.role === 'sound').filter((x, i, a) => a.findIndex(y => y.role === x.role) === i).slice(0, most);
-      const s = one('SAY'); if (s) await answer(lead, clean(s));
+      // The Lead's turn in the chat: what it took the player to mean, and who it hands the work to.
+      const s = one('SAY'), handoff = [...plan.asks.map(x => ({ ...x, kind: 'ask' })), ...plan.jobs.map(x => ({ ...x, kind: 'job' }))]
+        .map(x => ({ role: x.role, who: holds(x.role).find(usable), kind: x.kind, text: clean(x.text).slice(0, 220) })).filter(x => x.who);
+      const builder = pickBuilder();
+      const opener = s ? clean(s) : handoff.length ? 'A few views first, then we build.' : builder && builder !== lead ? `Over to ${friend(builder)} to build it.` : 'Building it now.';
+      await answer(r.who || lead, opener, { role: 'lead', ...(handoff.length ? { handoff } : {}), more: brief ? `The plan for the Builder:\n${clean(brief)}` : '' });
       if (brief) order = `${brief}\n\nThe player's own words: ${text}`;
     }
   }
@@ -437,8 +436,7 @@ async function yell({ text, rage, said, m: queued }) {
     const notes = [];
     for (const [i, r] of got.entries()) {
       if (!r.ok || stopped()) continue; const a = people[i], line = r.text.match(/SAY:\s*(.+)/)?.[1], n = r.text.split(/NOTES:\s*/)[1]?.trim() || '';
-      const note = `${friend(a.who)}, ${ROLES[a.role].name}: ${clean(line || '')}${n ? '\n' + clean(n) : ''}`; // notes for the Lead and Builder, never their own bubble
-      if (reply) await answer(a.who, clean(line || 'Notes for the Builder.'), { more: clean(n) }); else held.push(note);
+      await answer(a.who, clean(line || 'Notes for the Builder.'), { role: a.role, more: clean(n) }); // each teammate replies in their own message
       if (n) notes.push(`${friend(a.who)}, the ${ROLES[a.role].name}:\n${n}`);
     }
     if (notes.length) order += `\n\nYour teammates' notes. Use what helps:\n${notes.join('\n\n')}`;
@@ -470,10 +468,10 @@ async function yell({ text, rage, said, m: queued }) {
     const w = await turn(who, { role: j.role, prompt: `You are the ${ROLES[j.role].name} on this team. ${ROLES[j.role].job} The Builder has finished; this is your pass. Change only your part and keep everything else working. Do not reply with only the word done.\n\nYour job: ${j.text}`, system: BUILDER + goal + (g.goal === 'roblox' ? '' : toolRules(g)), cwd: dir(g.slug), session: g.sessions[who], effort: 'low', on: live(who), signal, addDir: ASSET_DIR });
     if (w.ok) await fetchAssets(g, w);
     if (w.session) g.sessions[w.who] = w.session;
-    if (w.ok) { const b = splitNext(w.text); if (b.text) passes.push([w.who, b.text, techy(b.more, w.steps)]); }
+    if (w.ok) { const b = splitNext(w.text); if (b.text) passes.push([w.who, b.text, techy(b.more, w.steps), j.role]); }
   }
-  await answer(r.who, a.text || 'Changed it.', { more: techy(a.more, r.steps), tool });
-  for (const [who, t, more] of passes) await answer(who, t, { more });
+  await answer(r.who, a.text || 'Changed it.', { role: 'builder', more: techy(a.more, r.steps), tool });
+  for (const [who, t, more, role] of passes) await answer(who, t, { role, more });
   sync();
 
 
@@ -486,10 +484,10 @@ async function yell({ text, rage, said, m: queued }) {
   if (critic && !stopped() && (first || (!low && (rage >= 0.45 || failed(test).length || plan.asks.length + plan.jobs.length > 0)))) {
     phase(critic, 'check');
     const seen = await lookAt(test);
-    const c = await turn(critic, { role: 'tester', prompt: `The player asked: ${text}\n\n${friend(r.who)} says: ${a.text}\n\nWhat happened when the app ran it:\n${errorText(test) || test.skipped || 'It loaded and ran with no errors.'}${seen ? `\n\nA screenshot of the game exactly as the player sees it, at ${seen.size?.join(' by ') || 'play'} pixels, a moment into play: ${seen.file}\nLook at it. Anything cut off, overlapping, unreadable, off-screen or plainly broken in the picture is a FIX, as is a picture that doesn't match what the Builder says.` : ''}`, system: CHECKER + (GOALS[g.goal] || ''), cwd: dir(g.slug), addDir: seen?.dir, readOnly: true, effort: 'low', on: live(critic), signal: room.busy.stop.signal });
+    const c = await turn(critic, { role: 'tester', prompt: `The player asked: ${text}\n\n${friend(r.who)} says: ${a.text}\n\nWhat happened when the app ran it:\n${errorText(test) || (test.skipped ? `The app could not run it this time (${test.skipped}). You only read the code, so say that, and never say it plays or works.` : 'It loaded and ran with no errors.')}${seen ? `\n\nA screenshot of the game exactly as the player sees it, at ${seen.size?.join(' by ') || 'play'} pixels, a moment into play: ${seen.file}\nLook at it. Anything cut off, overlapping, unreadable, off-screen or plainly broken in the picture is a FIX, as is a picture that doesn't match what the Builder says.` : ''}`, system: CHECKER + (GOALS[g.goal] || ''), cwd: dir(g.slug), addDir: seen?.dir, readOnly: true, effort: 'low', on: live(critic), signal: room.busy.stop.signal });
     if (c.ok) {
       const line = c.text.match(/SAY:\s*(.+)/)?.[1]; reviewed = { who: c.who, say: line ? clean(line) : '', fix: /VERDICT:\s*FIX/.test(c.text), notes: c.text.split(/VERDICT:.*\n?/)[1]?.trim() || '' };
-      if (line && reviewed.fix) await say(c.who, clean(line), { verdict: 'fix', more: clean(reviewed.notes) }); // quiet when happy
+      if (line) await say(c.who, clean(line), { role: 'tester', verdict: reviewed.fix ? 'fix' : 'ok', more: reviewed.fix ? clean(reviewed.notes) : '' }); // the Tester reports back either way
     }
   }
   for (let n = 0; (n < 2 || room.notes.length) && n < 6 && !stopped(); n++) {
@@ -499,7 +497,7 @@ async function yell({ text, rage, said, m: queued }) {
     phase(pickBuilder(), 'fix'); track('fix_round', { platform: g.goal, round: n + 1 });
     const f = await build(`${cut}${broke ? `The app ran the game and this happened:\n${broke}\n\n` : ''}${notes ? `${friend(reviewed.who)} read it and says:\n${notes}\n\n` : ''}${broke || notes ? 'Fix the ones that are real.' : ''}`, 'low');
     if (!f.ok) break; if (notes) reviewed.fixed = true;
-    const b = splitNext(f.text); if (b.text) await answer(f.who, b.text, { more: techy(b.more, f.steps) });
+    const b = splitNext(f.text); if (b.text) await answer(f.who, b.text, { role: 'builder', more: techy(b.more, f.steps) });
     phase(f.who, 'test'); test = await testGame();
   }
 

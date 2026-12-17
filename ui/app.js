@@ -370,8 +370,8 @@ function stage() {
   studioView(g, b, rbx); $('coverb').hidden = !(g?.ready && !rbx); $('coverb').disabled = false; $('coverb').removeAttribute('title'); if (onPane === 'cover') coverView();
   if (!b) return;
   const n = name(b.who), secs = Math.round((Date.now() - b.since) / 1000), time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const line = { talk: `${n} is thinking about your idea`, build: first ? `${n} is building your game` : `${n} is changing it`, fix: `${n} is fixing it`, test: 'Testing it', check: `${n} is checking the work`, cover: `${n} is making the cover`, shoot: 'Photographing the cover' }[b.phase];
-  $('stext').textContent = first ? time : `${line} · ${time}`;
+  const line = { plan: `${n} is planning it`, think: 'The team is talking it over', talk: `${n} is thinking about your idea`, build: first ? `${n} is building your game` : `${n} is changing it`, fix: `${n} is fixing it`, test: 'Testing it', check: `${n} is checking the work`, cover: `${n} is making the cover`, shoot: 'Photographing the cover' }[b.phase];
+  $('stext').textContent = first || !line ? time : `${line} · ${time}`; // a phase with no words yet shows just the time
   if ($('mwho').textContent !== line) { $('mwho').textContent = line; Lines.hit(.6); move($('mwho'), [{ opacity: 0, transform: 'translateX(-26px) skewX(-14deg)' }, { opacity: 1, transform: 'none' }], 380); }
   $('mlines').textContent = b.lines ? `${ROUND[b.round] || 'Getting started'} · ${b.lines} lines` : b.act === 'Planning' ? 'Planning it out. The first build usually takes 5 to 10 minutes' : 'The first build usually takes 5 to 10 minutes. Keep chatting while they work';
 }
@@ -392,10 +392,14 @@ $('ignore').onclick = () => { $('broke').hidden = true; };
 /* ---------- the conversation ---------- */
 // One calm line first. Everything technical folds away underneath.
 function brief(t) {
-  if (t.length < 200) return [t, '']; let cut = 0; for (const m of t.matchAll(/[.!?](?=\s)/g)) { if (m.index > 170 && cut) break; cut = m.index + 1; if (cut > 170) break; }
+  if (t.length < 320) return [t, '']; let cut = 0; for (const m of t.matchAll(/[.!?](?=\s)/g)) { if (m.index > 280 && cut) break; cut = m.index + 1; if (cut > 280) break; }
   return cut ? [t.slice(0, cut), t.slice(cut).trim()] : [t, ''];
 }
 const fold = (label, ...kids) => h('details', {}, h('summary', { textContent: label }), ...kids);
+// Each AI speaks in its own role on the team. The Lead's message also shows who it hands the work to.
+const ROLE = { lead: 'Lead', builder: 'Builder', designer: 'Designer', artist: 'Artist', sound: 'Sound', tester: 'Tester' };
+const roleTag = r => ROLE[r] ? h('span', { className: 'role', textContent: ROLE[r] }) : null;
+const handoff = list => h('ul', { className: 'handoff' }, ...list.map(x => h('li', {}, aiFace(x.who, tint(x.who), 12), h('span', {}, h('b', { textContent: ROLE[x.role] || x.role }), ' ', x.text))));
 // Said while they were busy: it sits in the chat and goes in at the next step.
 function waiting(m) {
   if (m.wait === 'off') return h('small', { className: 'wait', textContent: 'Not sent. You pressed stop' });
@@ -414,7 +418,7 @@ function bit(m) {
   if (m.who === 'you') { const e = h('div', { className: 'm you' }, h('p', { textContent: m.text }), m.wait ? waiting(m) : null); e.dataset.at = m.at; e.style.setProperty('--r', m.rage || 0); return e; }
   if (m.who === 'room') return h('div', { className: 'm room-says' }, h('p', { textContent: m.text }));
   const b = h('b', { textContent: name(m.who) }), [line, rest] = m.cover ? [plainCover(m.text, S.game), ''] : brief(m.text), more = [rest, m.more].filter(Boolean).join('\n\n'); b.style.setProperty('--c', tint(m.who));
-  const e = h('div', { className: 'm ai' }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, m.verdict ? (keysOnly(m) ? h('span', { className: 'tag quiet', textContent: 'Note' }) : h('span', { className: 'tag', textContent: m.verdict === 'fix' ? 'Wants a fix' : 'Happy with it' })) : null), h('p', { className: 'say', textContent: line }), more ? fold('Details', h('p', { className: 'techy', textContent: more })) : null, m.tool && !m.tool.off ? powerup(m.tool) : null, m.cover ? coverCard(m) : null); e.dataset.ai = m.at; return e;
+  const e = h('div', { className: 'm ai' + (m.role ? ' r-' + m.role : '') }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, roleTag(m.role), m.verdict ? (keysOnly(m) ? h('span', { className: 'tag quiet', textContent: 'Note' }) : h('span', { className: 'tag', textContent: m.verdict === 'fix' ? 'Wants a fix' : 'Happy with it' })) : null), h('p', { className: 'say', textContent: line }), m.handoff?.length ? handoff(m.handoff) : null, more ? fold('Details', h('p', { className: 'techy', textContent: more })) : null, m.tool && !m.tool.off ? powerup(m.tool) : null, m.cover ? coverCard(m) : null); e.dataset.ai = m.at; return e;
 }
 // A cover in the chat: both shapes, Keep, or say what to change for another pass.
 // Older cover replies talked about files; the player only ever sees plain sentences about the picture.

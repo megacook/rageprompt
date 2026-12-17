@@ -34,10 +34,10 @@ ${url === '/' ? '<meta name="google-site-verification" content="-wv10BFsBDBOIAdR
 ${(ld || []).map(x => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...x }).replace(/</g, '\\u003c')}</script>`).join('')}
 </head>
 <body>
-<header class="top${url === '/' || url.startsWith('/library/') ? '' : ' solid'}"><a class="brand" href="/">${face}Rage Prompt<span class="beta">Beta</span></a><nav aria-label="Main"><a href="/library/"${at === 'play' ? ' aria-current="page"' : ''}>Library</a><a href="/guides/"${at === 'guides' ? ' aria-current="page"' : ''}>Guides</a><a href="/help/"${at === 'help' ? ' aria-current="page"' : ''}>Help</a><a class="dl" href="/download/">${DOWNLOAD}</a></nav><details class="mnav"><summary aria-label="Menu">Menu</summary><nav aria-label="Menu"><a href="/library/">Library</a><a href="/guides/">Guides</a><a href="/help/">Help</a><a href="/help/contact/">Contact</a></nav></details></header>
+<header class="top${url === '/' || url.startsWith('/library/') ? '' : ' solid'}"><a class="brand" href="/">${face}Rage Prompt<span class="beta">Beta</span></a><nav aria-label="Main"><a href="/library/"${at === 'play' ? ' aria-current="page"' : ''}>Library</a><a href="/guides/"${at === 'guides' ? ' aria-current="page"' : ''}>Guides</a><a href="/help/"${at === 'help' ? ' aria-current="page"' : ''}>Help</a><a class="dl wet" href="/download/">${DOWNLOAD}</a></nav><details class="mnav"><summary aria-label="Menu">Menu</summary><nav aria-label="Menu"><a href="/library/">Library</a><a href="/guides/">Guides</a><a href="/help/">Help</a><a href="/help/contact/">Contact</a></nav></details></header>
 ${body}
 <footer><p>Rage Prompt is an independent project. It is not made or endorsed by any AI company, Roblox or Steam.</p><nav aria-label="Footer"><a href="/library/">Library</a><a href="/guides/">Guides</a><a href="/help/">Help</a><a href="/help/contact/">Contact</a><a href="/about/">About</a><a href="/download/">${DOWNLOAD}</a><a href="/fine-print/">Fine print</a></nav></footer>
-${foot}<script src="/a/stats.js" defer></script></body></html>`;
+${foot}<script type="module" src="/a/wet.js"></script><script src="/a/stats.js" defer></script></body></html>`;
 const rows = list => `<div class="rows">${list.map(g => `<a href="/guides/${g.slug}/"><b>${g.title}</b><span>${g.blurb}</span>${arrow}</a>`).join('')}</div>`;
 const demos = `<div class="demos">${GAMES.map(g => `<a class="demo" data-game="${g.slug}" href="/library/${g.slug}/"><img src="/a/${g.slug}.jpg" alt="${g.name}, a game made with AI" loading="lazy" width="1280" height="720"><div><h3>${g.name}</h3><p>${g.line}</p></div></a>`).join('')}</div>`;
 
@@ -48,9 +48,14 @@ await put('a/build.json', JSON.stringify({ messages: rec.messages, stages: rec.s
 for (const g of GAMES) { await cp(path.join(HERE, 'games', g.slug), path.join(OUT, 'play/games', g.slug), { recursive: true }); const f = path.join(OUT, 'play/games', g.slug, 'index.html'); await writeFile(f, wired(g.slug === 'tiny-ninja' ? rec.stages.at(-1).html : await readFile(f, 'utf8'))); }
 await put('a/library.js', await readFile(path.join(HERE, 'src/library.js'), 'utf8'));
 for (const f of ['geist-400.woff2', 'geist-500.woff2', 'geist-600.woff2', 'icon.svg', 'paint.js', 'walker.js', 'probe.js', 'OFL-geist.txt']) await cp(path.join(UI, f), path.join(OUT, 'a', f));
-await put('a/land.js', (await readFile(path.join(UI, 'land.js'), 'utf8')).replace("document.querySelector('main')", "document.getElementById('hero')").replace("cv.style.left = r.left + 'px'; ", ''));
+await put('a/land.js', (await readFile(path.join(UI, 'land.js'), 'utf8')).replace("document.querySelector('main')", "document.getElementById('hero')").replace("cv.style.left = r.left + 'px'; ", '')
+  // Site only: draw the background only while the hero is on screen and the tab is visible, at 30 frames a second.
+  .replace("(function loop(ms) {\n  requestAnimationFrame(loop); if (", "let landVis = true, landRaf = 0; const landGo = () => { if (!landRaf && landVis && !document.hidden) landRaf = requestAnimationFrame(loop); };\nnew IntersectionObserver(e => { landVis = e[e.length - 1].isIntersecting; landGo(); }).observe(cv); document.addEventListener('visibilitychange', landGo);\nfunction loop(ms) {\n  landRaf = 0; if (!landVis || document.hidden) return; landRaf = requestAnimationFrame(loop); if (ms - then < 31 && then) return; if (")
+  .replace("frame(dt); cv.classList.add('on');\n})(0);", "frame(dt); cv.classList.add('on');\n}\nlandGo();")
+  // Let the browser show a frame between painting slices, so the page never freezes while the landscape is made.
+  .replace('const pause = () => new Promise(r => setTimeout(r));', 'const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));'));
 await put('a/site.css', await readFile(path.join(HERE, 'src/site.css'), 'utf8') + '\n' + moves);
-for (const f of ['home.js', 'play.js', 'art.js', 'stats.js', 'contact.js']) await cp(path.join(HERE, 'src', f), path.join(OUT, 'a', f));
+for (const f of ['home.js', 'play.js', 'art.js', 'stats.js', 'contact.js', 'wet.js']) await cp(path.join(HERE, 'src', f), path.join(OUT, 'a', f));
 for (const f of await readdir(path.join(HERE, 'shots')).catch(() => [])) await cp(path.join(HERE, 'shots', f), path.join(OUT, 'a', f));
 for (const d of ['a', 'a/app']) for (const f of await readdir(path.join(OUT, d)).catch(() => [])) if (f.endsWith('.jpg')) { const wh = jpegDims(await readFile(path.join(OUT, d, f))); if (wh) OGSIZE[`/${d}/${f}`] = wh; }
 
@@ -146,7 +151,7 @@ await put('index.html', page({ url: '/', title: `Rage Prompt: free AI game maker
     ORG,
     { '@type': 'FAQPage', mainEntity: HOMEFAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }],
   body: `<main class="home">
-<section id="hero"><canvas id="land" aria-hidden="true"></canvas><div class="in"><h1><span class="kick">AI game maker for ${ON}</span> Turn your AIs into a game studio.</h1><p class="sub">Give ChatGPT, Claude, Gemini, Grok and DeepSeek a job each and watch them make your game together, live. No code.</p><p class="team">Any of them can lead the project, write the code or test it.</p>
+<section id="hero"><canvas id="land" aria-hidden="true"></canvas><div class="in"><h1><span class="kick">AI game maker for ${ON}</span> Turn your AIs into a game studio.</h1><p class="sub">Give ChatGPT, Claude, Gemini, Grok and DeepSeek a job each and watch them make your game together, live. No code.</p>
 <div class="cta">${DL}<a class="btn more" href="/library/">Play games made with it</a></div><p class="alt">Free beta for ${platformText('Mac', 'Mac and Windows PC')}.${LATER} <span class="ver">${BETA}</span></p></div></section>
 <section class="sec shotsec"><div class="herobox">${anim('build', 'Animation: you describe a racing game, the AI team plans and builds it in rounds, and the game grows on screen until it plays')}</div><p class="teamnote">Example teams. Each AI runs on its own account: Fable 5.2 needs a paid Claude plan (Max), GPT-6.3 Astra a paid ChatGPT plan, Grok a SuperGrok plan or an xAI key, and Gemini and DeepSeek a key paid per use. A free ChatGPT account is enough to start.</p></section>
 <section class="sec" id="how"><header><h2>How it works</h2></header><ol class="steps">${STEPS.map(([h, p, n, alt], i) => `<li><span class="num">${i + 1}</span><h3>${h}</h3><p>${p}</p>${anim(n, 'Animation: ' + alt)}</li>`).join('')}</ol></section>

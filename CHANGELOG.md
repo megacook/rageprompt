@@ -2,6 +2,11 @@
 
 Newest first. Written by mac/pack.sh from mac/notes.txt.
 
+## 0.4.3 · 2026-12-17
+- Watch your AIs talk it through: every teammate now speaks in the chat, with its own name and role.
+- The Lead says what it took you to mean and who it is asking; the Designer, Tester and Builder answer in turn.
+- The technical part of each reply folds away under Details.
+
 ## 0.4.2 · 2026-12-15
 - Quieter, clearer screens: a calm preview while a game loads, plainer words, and no scrollbars.
 - Long game names now show in full in the sidebar.

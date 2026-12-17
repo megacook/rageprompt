@@ -6,9 +6,7 @@ var PI = Math.PI, TAU = PI * 2, S = {};
 /* Example teams: a different company leads each time, so no one company is set up as the leader. */
 var TEAMS = [['Fable 5.2', 'GPT-6.3 Astra', 'Gemini 3.1 Pro'], ['GPT-6.3 Astra', 'Gemini 3.1 Pro', 'Fable 5.2'], ['Gemini 3.1 Pro', 'Fable 5.2', 'GPT-6.3 Astra'], ['Grok 4.7', 'DeepSeek V4 Pro', 'GPT-6.3 Astra'], ['DeepSeek V4 Pro', 'Grok Build', 'Gemini 3.1 Pro']];
 var TI = Math.floor(Math.random() * TEAMS.length);
-function teamLine() { var e = doc.querySelector('#hero .team'), m = TEAMS[TI]; if (e) e.textContent = 'In this example, ' + m[0] + ' leads the project, ' + m[1] + ' writes the code and ' + m[2] + ' tests it.'; }
-function nextTeam() { TI = (TI + 1) % TEAMS.length; teamLine(); }
-teamLine();
+function nextTeam() { TI = (TI + 1) % TEAMS.length; }
 function cl(x, a, b) { return x < a ? a : x > b ? b : x; }
 function seg(t, a, b) { return cl((t - a) / (b - a), 0, 1); }
 function eo(x) { return 1 - Math.pow(1 - x, 3); }
@@ -40,7 +38,7 @@ var MIC = '<svg viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="7.4" rx=
 function canvas(par, mult) {
   var c = h('canvas', par), o = { el: c, ctx: c.getContext('2d'), w: 0, h: 0 };
   o.fit = function () {
-    var w = c.clientWidth, q = c.clientHeight, d = Math.min((window.devicePixelRatio || 1) * (mult || 1), 3);
+    var w = c.clientWidth, q = c.clientHeight, d = Math.min((window.devicePixelRatio || 1) * (mult || 1), w * q > 250000 ? 1.5 : 2);
     if (!w || !q) return;
     if (o.w !== w || o.h !== q || o.d !== d) { o.w = w; o.h = q; o.d = d; c.width = Math.round(w * d); c.height = Math.round(q * d); }
   };
@@ -770,10 +768,10 @@ function mount(host) {
   var s = { api: api, t: 0, vis: false, inst: def(stage, api) };
   if (RM) { host.classList.add('still'); s.t = s.inst.still; }
   all.push(s);
-  function size() { api.w = box.w = host.clientWidth; api.h = box.h = host.clientHeight; if (!api.w) return; if (s.inst.resize) s.inst.resize(); draw(s); }
+  function size() { api.w = box.w = host.clientWidth; api.h = box.h = host.clientHeight; if (!api.w) return; if (s.inst.resize) s.inst.resize(); if (s.vis || RM) draw(s); }
   if (window.ResizeObserver) new ResizeObserver(size).observe(host); else { size(); addEventListener('resize', size); }
   if (RM) return;
-  if (window.IntersectionObserver) new IntersectionObserver(function (en) { s.vis = en[en.length - 1].isIntersecting; host.classList.toggle('run', s.vis); if (s.vis) kick(); }, { rootMargin: '80px' }).observe(host);
+  if (window.IntersectionObserver) new IntersectionObserver(function (en) { s.vis = en[en.length - 1].isIntersecting; host.classList.toggle('run', s.vis); if (s.vis) { if (api.w) draw(s); kick(); } }, { rootMargin: '80px' }).observe(host);
   else { s.vis = true; host.classList.add('run'); kick(); }
 }
 function init() { var l = doc.querySelectorAll('[data-anim]'), i; for (i = 0; i < l.length; i++) mount(l[i]); }
