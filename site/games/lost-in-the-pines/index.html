@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Lost in the Pines</title>
+<style>
+/*> The page itself: pitch black, with the game canvas stretched over the whole window. */
+html,body{margin:0;height:100%;background:#05070a;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+//> Setting up the canvas, the drawing surface, and making it follow the window size.
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W = 0, H = 0;
+function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+addEventListener('resize', resize); resize();
+//> The map is bigger than the screen. The camera slides so you always stay in the middle of the view.
+const WW = 1800, WH = 1400, cam = {x: 0, y: 0};
+
+//> The trees. Each one gets random size, lean and shade, so the forest never looks copied.
+const trees = [];
+for (let i = 0; i < 170; i++) trees.push({
+  x: Math.random(), y: Math.random(), r: 22 + Math.random() * 30,
+  sway: Math.random() * 6, shade: Math.random()
+});
+//> Fog wisps and fireflies-like dust drifting through the dark.
+const fog = Array.from({length: 14}, () => ({x: Math.random(), y: Math.random(), r: 120 + Math.random() * 160, s: 6 + Math.random() * 10}));
+const dust = Array.from({length: 60}, () => ({x: Math.random(), y: Math.random(), s: .01 + Math.random() * .02, p: Math.random() * 9}));
+
+//> A small pre-drawn grain of ground texture, so the floor isn't flat colour.
+function drawTree(t, time){
+  const x = t.x * WW, y = t.y * WH, sw = Math.sin(time * .0007 + t.sway) * 3;
+  if (x < cam.x - 80 || x > cam.x + W + 80 || y < cam.y - 80 || y > cam.y + H + 80) return;
+  if (Math.hypot(x - P.x * WW, y - P.y * WH) < 40) return;
+  g.fillStyle = 'rgba(0,0,0,.45)';
+  g.beginPath(); g.ellipse(x + 10, y + 8, t.r * 1.1, t.r * .6, 0, 0, 7); g.fill();
+  g.fillStyle = '#2a1c14'; g.fillRect(x - 4, y - 4, 8, 14);
+  for (let k = 0; k < 4; k++){
+    const rr = t.r * (1 - k * .2);
+    const gr = g.createRadialGradient(x + sw - rr * .3, y - rr * .3, 2, x + sw, y, rr);
+    const l = 20 + t.shade * 14 - k * 2;
+    gr.addColorStop(0, `hsl(150,40%,${l + 8}%)`); gr.addColorStop(1, `hsl(165,45%,${l - 12}%)`);
+    g.fillStyle = gr;
+    g.beginPath();
+    for (let a = 0; a < 9; a++){
+      const ang = a / 9 * 6.283, rad = rr * (a % 2 ? .75 : 1);
+      g.lineTo(x + sw * (k / 3) + Math.cos(ang) * rad, y - k * 4 + Math.sin(ang) * rad);
+    }
+    g.closePath(); g.fill();
+  }
+}
+
+//> The player: position, speed and which way the flashlight points. Speed eases in and out so walking feels smooth.
+const P = {x: .5, y: .5, vx: 0, vy: 0, aim: -Math.PI / 2, bob: 0, lastInput: -9999};
+const keys = {}, stick = {on: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0};
+let mouse = {x: 0, y: 0, has: false};
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; P.lastInput = performance.now(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+//> Mouse or finger drag aims the light. On touch, the left half of the screen is the walking joystick.
+addEventListener('mousemove', e => { mouse = {x: e.clientX, y: e.clientY, has: true}; P.lastInput = performance.now(); });
+addEventListener('touchstart', e => { for (const t of e.changedTouches){
+  if (t.clientX < W / 2 && !stick.on){ Object.assign(stick, {on: true, id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0}); }
+  else { mouse = {x: t.clientX, y: t.clientY, has: true}; } P.lastInput = performance.now(); } }, {passive: true});
+addEventListener('touchmove', e => { for (const t of e.changedTouches){
+  if (t.identifier === stick.id){ stick.dx = Math.max(-1, Math.min(1, (t.clientX - stick.ox) / 50)); stick.dy = Math.max(-1, Math.min(1, (t.clientY - stick.oy) / 50)); }
+  else mouse = {x: t.clientX, y: t.clientY, has: true}; } }, {passive: true});
+addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === stick.id){ stick.on = false; stick.id = null; stick.dx = stick.dy = 0; } });
+
+//> Each frame we read the inputs, then speed up or slow down toward the wanted direction. When nobody's playing, it wanders by itself.
+function updatePlayer(dt, now){
+  let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + stick.dx;
+  let iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0) + stick.dy;
+  const idle = !G.started && now - P.lastInput > 2500;
+  if (G.over){ ix = iy = 0; }
+  if (idle){ const t = now * .0004; ix = Math.cos(t) * .8; iy = Math.sin(t * 1.3) * .8; }
+  const m = Math.hypot(ix, iy); if (m > 1){ ix /= m; iy /= m; }
+  const sp = 230, k = 1 - Math.pow(.0005, dt);
+  P.vx += (ix * sp - P.vx) * k; P.vy += (iy * sp - P.vy) * k;
+  P.x = Math.max(.02, Math.min(.98, P.x + P.vx * dt / WW)); P.y = Math.max(.02, Math.min(.98, P.y + P.vy * dt / WH));
+  const spd = Math.hypot(P.vx, P.vy); P.bob += spd * dt * .05;
+  const px = W / 2, py = H / 2;
+  let target = P.aim;
+  if (idle) target = Math.atan2(Math.sin(now * .0007) * 40 + P.vy, Math.cos(now * .0005) * 40 + P.vx);
+  else if (mouse.has) target = Math.atan2(mouse.y - py, mouse.x - px);
+  else if (spd > 20) target = Math.atan2(P.vy, P.vx);
+  let d = Math.atan2(Math.sin(target - P.aim), Math.cos(target - P.aim));
+  P.aim += d * (1 - Math.pow(.0001, dt));
+}
+//> Drawing the explorer from above: a shadow, a coat, a head, and a bright flashlight in their hand.
+function drawPlayer(){
+  const x = P.x * WW, y = P.y * WH + Math.sin(P.bob) * 1.5, s = Math.max(1, Math.min(W, H) / 700);
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(2, 6, 15, 10, 0, 0, 7); g.fill();
+  g.rotate(P.aim);
+  g.fillStyle = '#7d2b2b'; g.beginPath(); g.ellipse(0, 0, 11, 15, 0, 0, 7); g.fill();
+  g.fillStyle = '#e0b894'; g.beginPath(); g.arc(1, 0, 7.5, 0, 7); g.fill();
+  g.fillStyle = '#2b1d16'; g.beginPath(); g.arc(-1.5, 0, 7.5, 1.6, 4.7); g.fill();
+  g.fillStyle = '#333'; g.fillRect(8, 6, 14, 5);
+  g.fillStyle = '#fff6c0'; g.fillRect(21, 6.5, 3, 4);
+  g.restore();
+}
+
+//> The rules of the game: pages to find, batteries to grab, a battery level, and the creature hunting you.
+const G = {started: false, over: false, won: false, pages: 0, bat: 1, t: 0, shake: 0, beat: 0, flash: 0};
+let items = [], mon = {x: 0, y: 0, frozen: 0, retreat: 0};
+const dark = document.createElement('canvas'), dg = dark.getContext('2d');
+function reset(){
+  Object.assign(G, {over: false, won: false, pages: 0, bat: 1, t: 0, shake: 0, flash: 0});
+  items = [];
+  //> Pages are placed in a ring around the centre, so every one is reachable and none starts on top of you.
+  for (let i = 0; i < 5; i++){ const a = i / 5 * 6.283 + Math.random() * .8, d = .18 + Math.random() * .27;
+    items.push({k: 'page', x: .5 + Math.cos(a) * d, y: .5 + Math.sin(a) * d * 1.2, got: false}); }
+  for (let i = 0; i < 3; i++){ const a = i / 3 * 6.283 + 1 + Math.random(), d = .12 + Math.random() * .25;
+    items.push({k: 'bat', x: .5 + Math.cos(a) * d, y: .5 + Math.sin(a) * d * 1.2, got: false}); }
+  P.x = .5; P.y = .5; P.vx = P.vy = 0; mouse.has = false; P.lastInput = performance.now();
+  let np = items[0]; for (const it of items) if (it.k === 'page' && Math.hypot(it.x - .5, it.y - .5) < Math.hypot(np.x - .5, np.y - .5)) np = it;
+  P.aim = Math.atan2((np.y - .5) * WH, (np.x - .5) * WW);
+  const ma = Math.random() * 6.283; mon.x = WW / 2 + Math.cos(ma) * 700; mon.y = WH / 2 + Math.sin(ma) * 700; mon.frozen = mon.retreat = 0;
+}
+reset();
+function begin(){ if (!G.started){ reset(); G.started = true; } else if (G.over) reset(); else return; initAudio(); }
+addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || (G.over && e.key.toLowerCase() === 'r')) begin(); });
+addEventListener('pointerdown', begin);
+
+//> Sound is made from scratch with WebAudio: a low thump for the heartbeat, only after your first click.
+let ac = null;
+function initAudio(){ if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); }
+function thump(vol, f = 55){
+  if (!ac) return; const o = ac.createOscillator(), a = ac.createGain();
+  o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(30, ac.currentTime + .15);
+  a.gain.setValueAtTime(vol, ac.currentTime); a.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .2);
+  o.connect(a); a.connect(ac.destination); o.start(); o.stop(ac.currentTime + .22);
+}
+function blip(f){ thump(.25, f); }
+
+//> The creature. Each frame it creeps toward you, faster for every page found. Light on it makes it freeze and back away.
+function updateGame(dt, now){
+  const px = P.x * WW, py = P.y * WH, live = G.started && !G.over;
+  let range = 0, half = .52, dist = 999;
+  if (live){
+    G.t += dt; G.bat = Math.max(0, G.bat - dt / 60);
+    range = 110 + 400 * Math.min(1, G.bat * 1.6);
+    if (G.bat < .25 && Math.random() < .3) range *= .4 + Math.random() * .6;
+    const dx = px - mon.x, dy = py - mon.y; dist = Math.hypot(dx, dy) || 1;
+    const lit = dist < range + 20 && Math.abs(Math.atan2(Math.sin(Math.atan2(-dy, -dx) - P.aim), Math.cos(Math.atan2(-dy, -dx) - P.aim))) < half && G.bat > 0;
+    if (lit){ mon.frozen = .5; mon.retreat = 1.2; }
+    mon.frozen -= dt; mon.retreat -= dt;
+    const sp = (G.t < 4 ? 0 : 38 + G.pages * 22 + Math.min(30, G.t * .4));
+    if (mon.retreat > 0){ if (mon.frozen <= 0){ mon.x -= dx / dist * 120 * dt; mon.y -= dy / dist * 120 * dt; } }
+    else { mon.x += dx / dist * sp * dt; mon.y += dy / dist * sp * dt; }
+    if (dist < 26){ G.over = true; G.won = false; G.shake = 30; G.flash = 1; thump(.8, 90); }
+    for (const it of items) if (!it.got && Math.hypot(it.x * WW - px, it.y * WH - py) < 40){
+      it.got = true; blip(it.k === 'page' ? 660 : 440);
+      if (it.k === 'page'){ G.pages++; G.flash = .5; if (G.pages >= 5){ G.over = true; G.won = true; } } else G.bat = 1;
+    }
+    const close = Math.max(0, 1 - dist / 320);
+    G.shake = Math.max(G.shake, close * 5);
+    G.beat -= dt; if (G.beat <= 0){ G.beat = .9 - close * .6; thump(.15 + close * .5); }
+  }
+  G.shake *= Math.pow(.02, dt); G.flash = Math.max(0, G.flash - dt * 2);
+  G.range = range; G.dist = dist;
+  g.save(); g.translate((Math.random() - .5) * G.shake - cam.x, (Math.random() - .5) * G.shake - cam.y);
+  //> Pages glow pale and batteries glow green, so you can spot them as your light sweeps past.
+  if (G.started) for (const it of items) if (!it.got){
+    const x = it.x * WW, y = it.y * WH, p =.6 + .4 * Math.sin(now * .004 + x);
+    const gl = g.createRadialGradient(x, y, 0, x, y, 30); gl.addColorStop(0, it.k === 'page' ? `rgba(255,240,190,${.5 * p})` : `rgba(120,255,160,${.5 * p})`); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gl; g.fillRect(x - 30, y - 30, 60, 60);
+    g.save(); g.translate(x, y); g.rotate(it.k === 'page' ? x : 0);
+    if (it.k === 'page'){ g.fillStyle = '#e9dcb5'; g.fillRect(-8, -10, 16, 20); g.fillStyle = '#6b5a3c'; for (let i = 0; i < 4; i++) g.fillRect(-5, -7 + i * 4, 10, 1.5); }
+    else { g.fillStyle = '#3a3f46'; g.fillRect(-5, -9, 10, 18); g.fillStyle = '#5bff8a'; g.fillRect(-5, -4, 10, 8); }
+    g.restore();
+  }
+  if (G.started){
+    //> The creature itself: a tall black shape with limbs that writhe, no face, just many eyes.
+    g.save(); g.translate(mon.x, mon.y);
+    g.fillStyle = '#020204'; g.beginPath();
+    for (let a = 0; a < 14; a++){ const ang = a / 14 * 6.283, r = (a % 2 ? 16 : 30) + Math.sin(now * .005 + a * 2) * 5; g.lineTo(Math.cos(ang) * r, Math.sin(ang) * r * 1.3); }
+    g.closePath(); g.fill();
+    g.fillStyle = '#ff2a2a';
+    for (let i = 0; i < 7; i++){ const a = i * 2.4; g.beginPath(); g.arc(Math.cos(a) * (4 + i * 1.5), Math.sin(a) * (3 + i * 2) - 4, 1.6 + (i % 3) * .5, 0, 7); g.fill(); }
+    g.restore();
+  }
+  drawPlayer(); g.restore();
+}
+//> The darkness. A black layer covers everything, then the flashlight cone is cut out of it so only that part is visible.
+function drawLight(){
+  if (!G.started) return;
+  dark.width = W; dark.height = H;
+  const x = P.x * WW - cam.x, y = P.y * WH - cam.y, r = G.over && !G.won ? 60 : Math.max(G.range, 60);
+  //> The dark layer is only 90% black, so you can always make out tree shapes. The beam and a small circle round you cut through it.
+  dg.fillStyle = 'rgba(0,2,6,.9)'; dg.fillRect(0, 0, W, H);
+  dg.globalCompositeOperation = 'destination-out';
+  const gr = dg.createRadialGradient(x, y, 10, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.8, 'rgba(0,0,0,.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  dg.fillStyle = gr; dg.beginPath(); dg.moveTo(x, y); dg.arc(x, y, r, P.aim - .52, P.aim + .52); dg.closePath(); dg.fill();
+  const am = dg.createRadialGradient(x, y, 0, x, y, 60); am.addColorStop(0, 'rgba(0,0,0,.95)'); am.addColorStop(1, 'rgba(0,0,0,0)');
+  dg.fillStyle = am; dg.beginPath(); dg.arc(x, y, 60, 0, 7); dg.fill();
+  dg.globalCompositeOperation = 'source-over';
+  g.drawImage(dark, 0, 0);
+  //> Even in the dark, the creature's eyes shine through, and static fizzes onto the screen when it's near.
+  const d = G.dist;
+  if (!G.over && d < 420){ g.fillStyle = `rgba(255,40,40,${Math.min(1, 1 - d / 420)})`; for (let i = 0; i < 5; i++){ g.beginPath(); g.arc(mon.x - cam.x + (i - 2) * 6, mon.y - cam.y - 6 + (i % 2) * 7, 2, 0, 7); g.fill(); } }
+  const st = Math.max(0, 1 - d / 260) * (G.over && !G.won ? 1.5 : 1);
+  for (let i = 0; i < st * 220; i++){ g.fillStyle = `rgba(255,255,255,${Math.random() * .4 * st})`; g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 30, 1); }
+  if (G.flash > 0){ g.fillStyle = `rgba(${G.won ? '255,255,220' : '200,0,0'},${G.flash * .3})`; g.fillRect(0, 0, W, H); }
+}
+//> The on-screen text: title card, page count, battery bar and the win or lose messages.
+function drawUI(){
+  const fs = Math.max(16, Math.min(W, H) * .04), F = s => `600 ${s}px "Trebuchet MS", Verdana, sans-serif`;
+  g.textAlign = 'center';
+  const say = (t, y, s, c = '#e6efe4') => { g.font = F(s); g.fillStyle = 'rgba(0,0,0,.7)'; g.fillText(t, W / 2 + 2, y + 2); g.fillStyle = c; g.fillText(t, W / 2, y); };
+  if (!G.started){
+    say('LOST IN THE PINES', H * .38, fs * 1.8, '#ff5a4a'); say('Find 5 pages. Keep the light on.', H * .46, fs);
+    say('WASD / arrows walk, mouse aims the light', H * .54, fs * .6, '#9fb5a5'); say('Touch: left thumb walks, right thumb aims', H * .58, fs * .6, '#9fb5a5');
+    say('Grab green batteries. Shine the light on it to drive it back.', H * .62, fs * .6, '#9fb5a5'); say('Click, Enter or Space to start', H * .69, fs * .75);
+    return;
+  }
+  g.textAlign = 'left'; g.font = F(fs * .8); g.fillStyle = '#e9dcb5'; g.fillText('Pages ' + G.pages + ' / 5', 18, 14 + fs);
+  g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(18, 24 + fs, 150, 12);
+  g.fillStyle = G.bat < .25 ? '#ff4a3a' : '#7dff9a'; g.fillRect(18, 24 + fs, 150 * G.bat, 12);
+  if (G.over){
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H);
+    say(G.won ? 'YOU ESCAPED' : 'IT GOT YOU', H * .45, fs * 2, G.won ? '#e9dcb5' : '#ff3a2a');
+    say('Pages found: ' + G.pages + ' / 5', H * .53, fs * .8); say('Click, Enter or Space to try again', H * .6, fs * .7, '#9fb5a5');
+  } else {
+    if (G.t < 3) say("Find 5 pages. Grab batteries. Don't stop moving.", H * .85, fs * .8);
+    //> A little arrow at the edge of your view points toward the nearest page, so you're never truly lost.
+    let np = null, nd = 1e9; for (const it of items) if (!it.got && it.k === 'page'){ const d = Math.hypot(it.x * WW - P.x * WW, it.y * WH - P.y * WH); if (d < nd){ nd = d; np = it; } }
+    if (np){ const a = Math.atan2((np.y - P.y) * WH, (np.x - P.x) * WW), R = Math.min(W, H) * .4;
+      g.save(); g.translate(W / 2 + Math.cos(a) * R, H / 2 + Math.sin(a) * R); g.rotate(a); g.globalAlpha = .55;
+      g.fillStyle = '#e9dcb5'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, -8); g.lineTo(-4, 0); g.lineTo(-8, 8); g.closePath(); g.fill(); g.restore(); }
+  }
+}
+
+//> Particles: tiny glowing specks thrown out by pickups, hits and footsteps. Capped at 300 so the game stays smooth.
+const fx = [];
+function burst(x, y, n, col, spd = 120, life = .8){
+  for (let i = 0; i < n && fx.length < 300; i++){ const a = Math.random() * 6.283, s = spd * (.3 + Math.random());
+    fx.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: life * (.5 + Math.random() * .5), m: life, c: col}); }
+}
+let lastStep = 0, lastLit = false, lastPages = 0, lastOver = false, lastBat = 1;
+//> Sound effects built from raw noise and tones: wind in the trees, footsteps, a pickup chime and the creature's hiss.
+function noiseBuf(){ const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+function hiss(vol, freq, dur){
+  if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain();
+  s.buffer = noiseBuf(); f.type = 'bandpass'; f.frequency.value = freq; a.gain.setValueAtTime(vol, ac.currentTime); a.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur);
+  s.connect(f); f.connect(a); a.connect(ac.destination); s.start(); s.stop(ac.currentTime + dur);
+}
+function chime(){ if (!ac) return; [880, 1320, 1760].forEach((f, i) => { const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime + i * .07;
+  o.type = 'sine'; o.frequency.value = f; a.gain.setValueAtTime(.001, t); a.gain.exponentialRampToValueAtTime(.15, t + .02); a.gain.exponentialRampToValueAtTime(.001, t + .5);
+  o.connect(a); a.connect(ac.destination); o.start(t); o.stop(t + .55); }); }
+let wind = false;
+function startWind(){
+  if (!ac || wind) return; wind = true;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+  s.buffer = noiseBuf(); s.loop = true; f.type = 'lowpass'; f.frequency.value = 400; a.gain.value = .06;
+  l.frequency.value = .15; lg.gain.value = .04; l.connect(lg); lg.connect(a.gain);
+  s.connect(f); f.connect(a); a.connect(ac.destination); s.start(); l.start();
+}
+//> Every frame we watch for moments worth celebrating or fearing, then fire sparks and sounds for each.
+function fxUpdate(dt){
+  const px = P.x * WW, py = P.y * WH;
+  if (G.started) startWind();
+  if (G.started && !G.over && Math.hypot(P.vx, P.vy) > 60 && performance.now() - lastStep > 330){
+    lastStep = performance.now(); hiss(.05, 300 + Math.random() * 200, .08); burst(px, py + 8, 2, '150,130,100', 30, .5);
+  }
+  const lit = mon.frozen > .3;
+  if (lit && !lastLit){ burst(mon.x, mon.y, 24, '255,60,60', 200, .7); hiss(.25, 1800, .5); G.shake = Math.max(G.shake, 8); }
+  lastLit = lit;
+  if (G.pages > lastPages){ burst(px, py, 40, '255,235,170', 220, 1); chime(); }
+  if (G.bat > lastBat + .3){ burst(px, py, 30, '120,255,160', 200, 1); chime(); }
+  if (G.over && !lastOver){ burst(px, py, 60, G.won ? '255,235,170' : '200,20,20', 300, 1.2); }
+  if (G.started && !G.over && G.bat < .2 && G.bat > 0 && Math.random() < dt * 1.5) hiss(.04, 3000, .04);
+  lastPages = G.pages; lastOver = G.over; lastBat = G.bat;
+  for (let i = fx.length - 1; i >= 0; i--){ const p = fx[i]; p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; if (p.l <= 0) fx.splice(i, 1); }
+}
+//> The glow of the flashlight beam and the particles are painted on top, using 'lighter' mixing so light adds up like real light.
+function drawFx(){
+  g.save(); g.translate(-cam.x, -cam.y); g.globalCompositeOperation = 'lighter';
+  if (G.started && !(G.over && !G.won)){
+    const x = P.x * WW, y = P.y * WH, r = Math.max(G.range, 40), fl = G.bat < .25 ? .6 + Math.random() * .4 : 1;
+    const gr = g.createRadialGradient(x, y, 5, x, y, r); gr.addColorStop(0, `rgba(255,240,180,${.3 * fl})`); gr.addColorStop(1, 'rgba(255,240,180,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, P.aim - .52, P.aim + .52); g.closePath(); g.fill();
+  }
+  for (const p of fx){ const a = p.l / p.m; g.fillStyle = `rgba(${p.c},${a})`; g.beginPath(); g.arc(p.x, p.y, 1 + 2.5 * a, 0, 7); g.fill(); }
+  g.restore();
+}
+
+//> This runs 60 times a second. It's called the game loop, and every game has one.
+let last = performance.now();
+function frame(now){
+  try {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const bg = g.createRadialGradient(W/2, H/2, 50, W/2, H/2, Math.max(W, H) * .8);
+    bg.addColorStop(0, '#16261f'); bg.addColorStop(1, '#050a09');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    cam.x = P.x * WW - W / 2; cam.y = P.y * WH - H / 2;
+    g.save(); g.translate(-cam.x, -cam.y); trees.forEach(t => drawTree(t, now)); g.restore();
+    //> Fog banks slide slowly sideways, making the whole forest feel alive and cold.
+    fog.forEach(f => {
+      f.x += f.s * dt / W; if (f.x > 1.3) f.x = -.3;
+      const fg = g.createRadialGradient(f.x*W, f.y*H, 0, f.x*W, f.y*H, f.r);
+      fg.addColorStop(0, 'rgba(120,150,150,.10)'); fg.addColorStop(1, 'rgba(120,150,150,0)');
+      g.fillStyle = fg; g.fillRect(f.x*W - f.r, f.y*H - f.r, f.r*2, f.r*2);
+    });
+    dust.forEach(d => {
+      d.y -= d.s * dt; if (d.y < 0) d.y = 1;
+      g.fillStyle = `rgba(190,230,200,${.25 + .25 * Math.sin(now * .002 + d.p)})`;
+      g.fillRect(d.x * W + Math.sin(now * .001 + d.p) * 12, d.y * H, 2, 2);
+    });
+    updatePlayer(dt, now); updateGame(dt, now);
+    //> A heavy dark vignette around the edges, which the flashlight will cut through later.
+    const v = g.createRadialGradient(W/2, H/2, Math.min(W, H) * .15, W/2, H/2, Math.max(W, H) * .7);
+    v.addColorStop(0, 'rgba(0,0,0,.1)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
+    fxUpdate(dt); drawLight(); drawFx(); drawUI();
+  } catch (e) { console.error(e); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.rage = { get started(){ return G.started; }, get over(){ return G.over; }, get score(){ return G.pages; } };
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+const c = document.querySelector('.cab'); c.querySelector('button').onclick = () => (c.requestFullscreen || c.webkitRequestFullscreen || (() => { location.href = c.querySelector('iframe').src; })).call(c); c.querySelector('iframe').addEventListener('load', e => e.target.contentWindow.focus());

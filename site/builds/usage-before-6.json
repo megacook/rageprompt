@@ -1,0 +1,1 @@
+{"days":{"2026-12-15":{"claude":{"turns":58,"mins":27.5},"chatgpt":{"turns":8,"mins":1.2}}},"limits":{"claude":{"limits":[{"name":"5-hour","used":0.48,"resetsAt":1797331800000},{"name":"Weekly","used":0.12,"resetsAt":1797782400000}],"limitsAt":1797325233765},"chatgpt":{"limits":[{"name":"Monthly","used":0.04,"resetsAt":1799849999000}],"limitsAt":1797324970524}}}

@@ -1,0 +1,5 @@
+Same prompt (26 words), team of one each, no tester/designer.
+Claude: Sonnet 5.5 lead+builder. 192 s, 6 turns. "Starfall Run". Asteroids, aliens, levels, touch, auto-fire. NO power-ups, NO mothership (grep 0). Claude 5h meter 66%->72% (6 points) but overlapped cover drawing for platformer.
+ChatGPT: asked GPT-6.3 Astra; account plan lacks it (needs ChatGPT Plus), app swapped to GPT-6 Luna. 239 s, 7 turns. "Starfall Vector". Rocks, raiders, green repair + gold fire boost pickups, mothership every 3 waves. ChatGPT monthly meter 4%->5%.
+Neither play-tested by the app (test ran out of time / no tester seat).
+Claude follow-up: 'you forgot the power ups and the big mothership every few levels' -> 147 s, 2 turns, added extras.js (power-ups, shield, rapid fire, boss every 3rd level). Loads with no errors.

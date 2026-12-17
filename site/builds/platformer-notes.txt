@@ -1,0 +1,1 @@
+Little Knight: Tower Climb. 446 s, 9 turns, worked first time. Claude 5h meter 61%->66% used (5 points). Hearts, coin count, height bar on the right, sunset tower.

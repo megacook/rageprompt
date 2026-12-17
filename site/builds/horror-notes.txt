@@ -1,0 +1,1 @@
+observed: v1 pitch black, player bottom-right corner, beam off-screen. v2 player centred, beam toward page, visible trees. minor: hint text clipped at right edge. Checks 'ok' though app passed v1.

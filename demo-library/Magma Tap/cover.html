@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magma Tap - Cover</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const DPR = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight;
+cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+g.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+// Seeded randomness so the picture is identical every time.
+let seed = 20261215;
+function R() { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const rr = (a, b) => a + R() * (b - a);
+
+// Layout: wide banner puts the volcano right and the title left; tall poster stacks them.
+const wide = W > H * 1.1, u = Math.min(W, H) / 1000;
+const cx = wide ? W * 0.69 : W * 0.5, base = wide ? H * 0.76 : H * 0.78;
+const h = wide ? H * 0.44 : H * 0.3, w = h * 1.5, cy = base - h;
+
+function sky() {
+  const gr = g.createLinearGradient(0, 0, 0, base + 40 * u);
+  gr.addColorStop(0, '#12062a'); gr.addColorStop(0.6, '#5a1745'); gr.addColorStop(0.88, '#c2402f'); gr.addColorStop(1, '#ff6a2b');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffe9c9';
+  for (let i = 0; i < 130; i++) {
+    const x = R() * W, y = R() * base * 0.8, s = u * rr(1, 3.2);
+    g.globalAlpha = rr(0.3, 1) * Math.min(1, Math.hypot(x - cx, y - cy) / (h * 1.7)) * (1 - y / base * 0.7);
+    g.fillRect(x, y, s, s);
+  }
+  g.globalAlpha = 1;
+  const gl = g.createRadialGradient(cx, cy, 4, cx, cy, w * 1.7);
+  gl.addColorStop(0, 'rgba(255,190,80,0.85)'); gl.addColorStop(0.35, 'rgba(255,110,40,0.4)'); gl.addColorStop(1, 'rgba(255,90,30,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, H);
+}
+
+function ridge(amp, col, ph) {
+  const k = 0.0035 / u;
+  g.beginPath(); g.moveTo(0, base);
+  for (let x = 0; x <= W + 8; x += 6 * u)
+    g.lineTo(x, base - amp * (0.55 * Math.abs(Math.sin(x * k + ph)) + 0.3 * Math.abs(Math.sin(x * k * 2.3 + ph * 2)) + 0.12 * Math.sin(x * k * 7.1 + ph) + 0.1));
+  g.lineTo(W, base); g.closePath(); g.fillStyle = col; g.fill();
+}
+
+function haze() {
+  const hz = g.createLinearGradient(0, base - h * 0.45, 0, base);
+  hz.addColorStop(0, 'rgba(255,110,50,0)'); hz.addColorStop(1, 'rgba(255,120,50,0.42)');
+  g.fillStyle = hz; g.fillRect(0, base - h * 0.45, W, h * 0.45);
+}
+
+function smoke() {
+  const P = [];
+  for (let i = 0; i < 80; i++) {
+    const tt = i / 79;
+    P.push({tt, x: cx + W * 0.2 * Math.pow(tt, 1.6) + rr(-1, 1) * u * (30 + 130 * tt),
+      y: (cy - h * 0.3) * (1 - tt) - 80 * u * tt + rr(-1, 1) * u * 30, r: u * (50 + 230 * tt) * rr(0.7, 1.2)});
+  }
+  for (let i = P.length - 1; i >= 0; i--) {
+    const p = P[i], gr = g.createRadialGradient(p.x - p.r * 0.15, p.y + p.r * 0.6, p.r * 0.05, p.x, p.y, p.r);
+    gr.addColorStop(0, 'rgba(255,130,60,' + (0.6 * Math.pow(1 - p.tt, 1.5)).toFixed(3) + ')');
+    gr.addColorStop(0.5, 'rgba(70,28,66,0.55)'); gr.addColorStop(1, 'rgba(40,16,48,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+  }
+}
+
+function slope(s) { g.moveTo(cx + s * w, base); g.quadraticCurveTo(cx + s * w * 0.42, cy + h * 0.5, cx + s * w * 0.2, cy); }
+
+function volcano() {
+  g.save();
+  g.beginPath(); slope(-1); g.lineTo(cx + w * 0.2, cy); g.quadraticCurveTo(cx + w * 0.42, cy + h * 0.5, cx + w, base); g.closePath();
+  const body = g.createLinearGradient(cx - w, 0, cx + w, 0);
+  body.addColorStop(0, '#2b1220'); body.addColorStop(0.45, '#6b2c33'); body.addColorStop(1, '#1d0b18');
+  g.fillStyle = body; g.fill(); g.clip();
+  g.lineCap = 'round';
+  for (let i = 0; i < 34; i++) {
+    const o = rr(-1, 1), lit = R() < 0.3;
+    g.strokeStyle = lit ? 'rgba(255,150,80,0.10)' : 'rgba(10,2,14,0.30)'; g.lineWidth = u * rr(3, 16);
+    g.beginPath(); g.moveTo(cx + w * o * 0.2, cy + h * rr(0, 0.25));
+    g.quadraticCurveTo(cx + w * o * 0.45, cy + h * 0.55, cx + w * o * rr(0.8, 1.1), base); g.stroke();
+  }
+  const sh = g.createLinearGradient(0, cy, 0, base);
+  sh.addColorStop(0, 'rgba(10,2,14,0)'); sh.addColorStop(1, 'rgba(10,2,14,0.45)');
+  g.fillStyle = sh; g.fillRect(cx - w, cy, w * 2, h);
+  g.globalCompositeOperation = 'lighter';
+  const hot = g.createRadialGradient(cx, cy, 0, cx, cy, h * 0.95);
+  hot.addColorStop(0, 'rgba(255,140,50,0.75)'); hot.addColorStop(1, 'rgba(255,80,30,0)');
+  g.fillStyle = hot; g.fillRect(cx - w, cy, w * 2, h);
+  // Lava streaks, the same three as in the game plus two more, running to the ground.
+  for (const [lw, col] of [[26, 'rgba(255,90,30,0.22)'], [10, '#ff6a2b'], [4, '#ffd166']]) {
+    g.strokeStyle = col;
+    for (const o of [-0.16, -0.1, 0.05, 0.14, 0.01]) {
+      g.lineWidth = u * lw * (o === 0.05 ? 1.5 : 1);
+      g.beginPath(); g.moveTo(cx + w * o, cy + 2);
+      g.quadraticCurveTo(cx + w * o * 2.2, base - h * 0.5, cx + w * o * 3.4, base + 4); g.stroke();
+    }
+  }
+  g.restore();
+  // Rim light on both shoulders.
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const rim = g.createLinearGradient(0, cy, 0, base);
+  rim.addColorStop(0, 'rgba(255,190,100,0.95)'); rim.addColorStop(0.7, 'rgba(255,90,40,0.15)'); rim.addColorStop(1, 'rgba(255,90,40,0)');
+  g.strokeStyle = rim; g.lineWidth = 3.5 * u;
+  g.beginPath(); slope(-1); g.stroke(); g.beginPath(); slope(1); g.stroke();
+  g.restore();
+  g.fillStyle = '#ffb347'; g.beginPath(); g.ellipse(cx, cy, w * 0.2, h * 0.07, 0, 0, 7); g.fill();
+  g.fillStyle = '#fff1c9'; g.beginPath(); g.ellipse(cx, cy, w * 0.15, h * 0.042, 0, 0, 7); g.fill();
+}
+
+function ground() {
+  const gr = g.createLinearGradient(0, base, 0, H);
+  gr.addColorStop(0, '#2a0f1c'); gr.addColorStop(1, '#0c030d');
+  g.fillStyle = gr; g.fillRect(0, base, W, H - base);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const ug = g.createLinearGradient(0, base, 0, base + (H - base) * 0.7);
+  ug.addColorStop(0, 'rgba(255,110,40,0.5)'); ug.addColorStop(1, 'rgba(255,80,30,0)');
+  g.fillStyle = ug; g.fillRect(0, base, W, H - base);
+  // Glowing cracks in the rock.
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < 22; i++) {
+    const d = rr(0.12, 1); let x = rr(0, W), y = base + d * (H - base);
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += rr(-70, 70) * u * d; y += rr(-8, 12) * u * d; g.lineTo(x, y); }
+    g.strokeStyle = 'rgba(255,90,30,0.25)'; g.lineWidth = 7 * u * d; g.stroke();
+    g.strokeStyle = 'rgba(255,190,100,0.7)'; g.lineWidth = 1.8 * u * d; g.stroke();
+  }
+  g.restore();
+  // The lava river along the horizon, just like the game's.
+  g.beginPath(); g.moveTo(0, base + 5 * u);
+  for (let x = 0; x <= W + 10; x += 8 * u) g.lineTo(x, base + 5 * u + Math.sin(x * 0.05 / u) * 3 * u);
+  g.lineTo(W, base + 22 * u); g.lineTo(0, base + 22 * u); g.closePath();
+  const l = g.createLinearGradient(0, base, 0, base + 22 * u);
+  l.addColorStop(0, '#ffd166'); l.addColorStop(1, '#e8451e');
+  g.save(); g.shadowColor = '#ff5a1e'; g.shadowBlur = 40 * u * DPR; g.fillStyle = l; g.fill(); g.restore();
+  // A river of lava pouring toward us, widening with distance.
+  const xs = cx + w * 0.17, xe = wide ? W * 0.5 : W * 0.44;
+  const edge = (k) => {
+    const L = [], Rt = [];
+    for (let i = 0; i <= 40; i++) {
+      const tt = i / 40, x = xs + (xe - xs) * tt + Math.sin(tt * 5) * 70 * u * tt, y = base + 10 * u + (H + 20 - base) * Math.pow(tt, 1.4);
+      const hw = u * (9 + 170 * tt * tt) * k;
+      L.push([x - hw, y]); Rt.unshift([x + hw, y]);
+    }
+    g.beginPath(); L.concat(Rt).forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+  };
+  const rg = g.createLinearGradient(0, base, 0, H);
+  rg.addColorStop(0, '#ffd166'); rg.addColorStop(0.45, '#ff8a2b'); rg.addColorStop(1, '#e8451e');
+  g.save(); g.shadowColor = '#ff5a1e'; g.shadowBlur = 60 * u * DPR; g.fillStyle = rg; edge(1); g.fill(); g.restore();
+  g.fillStyle = 'rgba(255,241,201,0.55)'; edge(0.42); g.fill();
+}
+
+function eruption() {
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  // The white-hot column.
+  for (const [k, a] of [[1.9, 0.35], [1, 1]]) {
+    const col = g.createLinearGradient(0, cy, 0, cy - h * 1.1);
+    col.addColorStop(0, 'rgba(255,245,210,' + a + ')'); col.addColorStop(0.3, 'rgba(255,190,80,' + a * 0.9 + ')');
+    col.addColorStop(0.7, 'rgba(255,100,30,' + a * 0.5 + ')'); col.addColorStop(1, 'rgba(255,60,20,0)');
+    g.fillStyle = col; g.beginPath(); g.moveTo(cx - w * 0.16 * k, cy);
+    g.quadraticCurveTo(cx - w * 0.03 * k, cy - h * 0.5, cx, cy - h * 1.1);
+    g.quadraticCurveTo(cx + w * 0.03 * k, cy - h * 0.5, cx + w * 0.16 * k, cy); g.closePath(); g.fill();
+  }
+  // Lava blobs on ballistic arcs with glowing tails.
+  const G = h * 1.7;
+  for (let i = 0; i < 130; i++) {
+    const a = -Math.PI / 2 + (R() - 0.5) * (R() < 0.35 ? 2.1 : 1.0), v = h * rr(0.6, 1.7);
+    const vx = Math.cos(a) * v, vy = Math.sin(a) * v, te = rr(0.2, 1.5), len = rr(0.07, 0.2), r = u * rr(2.5, 7.5);
+    let px, py, x, y;
+    for (let k = 0; k <= 8; k++) {
+      const tt = te - len + len * k / 8; if (tt < 0) continue;
+      x = cx + vx * tt; y = cy + vy * tt + 0.5 * G * tt * tt;
+      if (px !== undefined) {
+        g.strokeStyle = 'rgba(255,' + (110 + k * 13) + ',50,' + (k / 8 * 0.7).toFixed(2) + ')'; g.lineWidth = r * (0.4 + k / 8 * 1.3);
+        g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
+      }
+      px = x; py = y;
+    }
+    g.globalAlpha = 0.28; g.fillStyle = '#ff6a2b'; g.beginPath(); g.arc(x, y, r * 3.6, 0, 7); g.fill();
+    g.globalAlpha = 1; g.fillStyle = '#ffd166'; g.beginPath(); g.arc(x, y, r * 1.1, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+// A Pebble Imp: a little horned rock creature cheering the eruption on.
+function imp(x, y, s) {
+  const d = Math.sign(cx - x) || 1;
+  g.save(); g.translate(x, y); g.fillStyle = '#0b030a'; g.strokeStyle = '#0b030a'; g.lineCap = 'round';
+  g.lineWidth = s * 0.16;
+  g.beginPath(); g.moveTo(-s * 0.4, -s * 0.6); g.lineTo(-s * 0.72, -s * 1.15); g.moveTo(s * 0.4, -s * 0.6); g.lineTo(s * 0.72, -s * 1.15); g.stroke();
+  g.beginPath(); g.ellipse(0, -s * 0.52, s * 0.5, s * 0.56, 0, 0, 7); g.fill();
+  for (const k of [-1, 1]) { g.beginPath(); g.moveTo(k * s * 0.18, -s * 0.98); g.lineTo(k * s * 0.42, -s * 1.38); g.lineTo(k * s * 0.42, -s * 0.85); g.closePath(); g.fill(); }
+  g.strokeStyle = 'rgba(255,150,70,0.95)'; g.lineWidth = s * 0.07;
+  g.beginPath(); g.ellipse(0, -s * 0.52, s * 0.5, s * 0.56, 0, d > 0 ? -1.3 : Math.PI - 0.6, d > 0 ? 0.6 : Math.PI + 1.3); g.stroke();
+  g.shadowColor = '#ff8a2b'; g.shadowBlur = s * 0.5 * DPR; g.fillStyle = '#ffd166';
+  for (const k of [-1, 1]) { g.beginPath(); g.arc(d * s * 0.1 + k * s * 0.17, -s * 0.62, s * 0.085, 0, 7); g.fill(); }
+  g.restore();
+}
+
+function rocks() {
+  for (const [xa, xb, peak, imps] of [[-10, W * (wide ? 0.24 : 0.36), (H - base) * 0.8, [0.22, 0.5]], [W + 10, W * (wide ? 0.8 : 0.7), (H - base) * 0.62, [0.3]]]) {
+    const P = [];
+    for (let i = 0; i <= 14; i++) { const tt = i / 14; P.push([xa + (xb - xa) * tt, H - peak * Math.pow(1 - tt, 0.8) * rr(0.72, 1)]); }
+    g.beginPath(); g.moveTo(xa, H + 10); P.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(xb, H + 10); g.closePath();
+    g.fillStyle = '#0b030a'; g.fill();
+    g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.strokeStyle = 'rgba(255,130,55,0.75)'; g.lineWidth = 2.5 * u; g.lineJoin = 'round'; g.stroke();
+    for (const f of imps) { const p = P[Math.round(f * 14)]; imp(p[0], p[1] + 6 * u, u * (wide ? 50 : 58) * rr(0.85, 1.15)); }
+  }
+}
+
+function embers() {
+  g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffb347';
+  for (let i = 0; i < 170; i++) {
+    const s = u * rr(1.5, 5.5);
+    g.globalAlpha = rr(0.25, 0.9); g.fillRect(cx + (R() - 0.5) * W * (R() < 0.5 ? 0.7 : 2), R() * H, s, s);
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = R() * W, y = rr(0.35, 1) * H, r = u * rr(12, 42), b = g.createRadialGradient(x, y, 0, x, y, r);
+    b.addColorStop(0, 'rgba(255,170,80,0.28)'); b.addColorStop(1, 'rgba(255,90,30,0)');
+    g.globalAlpha = 1; g.fillStyle = b; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
+function light() {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const r = Math.min(W, H) * 0.8, gl = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+  gl.addColorStop(0, 'rgba(255,140,50,0.34)'); gl.addColorStop(1, 'rgba(255,60,20,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  g.restore();
+  const vg = g.createRadialGradient(cx, H * 0.48, Math.min(W, H) * 0.45, cx, H * 0.48, Math.max(W, H) * 0.85);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,0,20,0.72)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+
+// The title: the game's own cream-to-orange lettering with its purple outline, set huge.
+function title() {
+  const F = s => '900 ' + s + 'px system-ui, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif';
+  g.font = F(100);
+  const wM = g.measureText('MAGMA').width, wT = g.measureText('TAP').width, cap = 0.72;
+  const bw = wide ? W * 0.37 : W * 0.78, maxH = wide ? H * 0.5 : H * 0.31;
+  let s1 = 100 * bw / wM, s2 = Math.min(100 * bw / wT, s1 * 1.8);
+  let tot = (s1 + s2) * cap + s1 * 0.2;
+  if (tot > maxH) { const k = maxH / tot; s1 *= k; s2 *= k; tot = maxH; }
+  const xc = wide ? W * 0.07 + bw / 2 : W / 2, y0 = wide ? H * 0.45 - tot / 2 : H * 0.075;
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  const line = (txt, s, y) => {
+    g.font = F(s);
+    g.save(); g.shadowColor = 'rgba(255,90,30,0.9)'; g.shadowBlur = s * 0.35 * DPR;
+    g.strokeStyle = '#1a0618'; g.lineWidth = s * 0.17; g.strokeText(txt, xc, y + s * 0.045); g.restore();
+    g.strokeStyle = '#1a0618'; g.lineWidth = s * 0.17; g.strokeText(txt, xc, y + s * 0.045);
+    g.strokeStyle = '#5a1745'; g.lineWidth = s * 0.1; g.strokeText(txt, xc, y);
+    g.fillStyle = '#7a1e12'; g.fillText(txt, xc, y + s * 0.035);
+    const gr = g.createLinearGradient(0, y - s * cap, 0, y);
+    gr.addColorStop(0, '#fffbe8'); gr.addColorStop(0.42, '#ffd166'); gr.addColorStop(0.78, '#ff8a2b'); gr.addColorStop(1, '#e8451e');
+    g.fillStyle = gr; g.fillText(txt, xc, y);
+  };
+  const y1 = y0 + s1 * cap;
+  line('MAGMA', s1, y1); line('TAP', s2, y1 + s1 * 0.2 + s2 * cap);
+}
+
+function draw() {
+  sky(); ridge(h * 0.34, '#451440', 1.3); ridge(h * 0.2, '#2c0d2a', 4.1); haze();
+  smoke(); volcano(); ground(); eruption(); rocks(); embers(); light(); title();
+  window.coverReady = true;
+}
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(draw, draw);
+</script>
+</body>
+</html>

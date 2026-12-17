@@ -1,0 +1,111 @@
+{
+ "slug": "tapping-tap-tiny-db54",
+ "label": "clicker",
+ "name": "Magma Tap",
+ "goal": "phone",
+ "team": [
+  {
+   "seat": "fable",
+   "role": "lead"
+  },
+  {
+   "seat": "sonnet",
+   "role": "builder"
+  },
+  {
+   "seat": "gpt-6-luna",
+   "role": "designer"
+  },
+  {
+   "seat": "haiku",
+   "role": "tester"
+  }
+ ],
+ "messages": [
+  {
+   "who": "you",
+   "text": "a tapping game where you tap a tiny volcano to make lava and spend it on upgrades so it erupts by itself. make the numbers get huge and the volcano get bigger as you go",
+   "rage": 0,
+   "at": 1797323771590
+  },
+  {
+   "who": "sonnet",
+   "text": "You'll see a glowing \"MAGMA TAP\" title over a volcano that erupts by itself. Tap, click or press Space to start, then tap lava out of it and buy upgrades. It grows through eight stages, and each one ends in an eruption and screen shake.",
+   "at": 1797323913243,
+   "more": "I added a title screen with the controls. The first input only starts the game, and the demo lava is cleared when it starts.\n- Progress saves to localStorage as text. It saves every 5s, on hide and on page close. Offline earnings are capped at 2h.\n- HUD and shop scrolling now respect the notch and home-bar safe areas.\n- Not done: lava is still a plain double, not mantissa and exponent, so it can't go past about 1e308. Cross-tab save protection is also missing.\n\nWrote index.html, 120 lines\nEdited index.html, 22 times\n\nGPT-6 Luna, Designer: Tap the tiny volcano to make lava, buy upgrades to earn it faster, and watch your volcano grow into a giant.\nStart with a tap earning 1 lava and a first upgrade costing 10, so players can buy within about 10 taps.\nSet early upgrade payouts to roughly double production; raise costs about 15% each purchase and show the next upgrade\u2019s benefit.\nMilestone volcano stages at about 25, 100, 500, 2,500, and 12,500 lifetime lava, with visible growth and a rewarding eruption.\nEnsure auto-erupters arrive early enough to earn while tapping power upgrades keep taps worthwhile.\n\nHaiku 5.5, Tester: The game isn't built yet, so these are predictions: fast taps, huge numbers, and reloads need guarding.\n- The project folder is empty, so I could only read the plan, not the code. Check these once the Builder has files.\n- Rapid taps: handle each pointer down once, ignore Space auto-repeat (event.repeat), set touch-action to none on the volcano, and cap taps per frame so lava is added in batches.\n- Past 1e300: plain JavaScript numbers become Infinity near 1.8e308, and the 15% cost growth reaches that after roughly 4,700 purchases. Store lava as mantissa and exponent, and fall back to scientific notation when the suffix list runs out.\n- Save JSON turns Infinity into null, so write the save as a string of mantissa and exponent, and check loaded values for NaN.\n- Reload mid-session: save on visibilitychange and pagehide, not only on a timer. Set the saved time once and use it for offline earnings so a reload doesn't pay out twice, and make a second open tab not overwrite a newer save.\n\nSonnet 5.5: Keyboard players can now spend lava, so they can buy upgrades and get passive income. Keys 1 to 8 buy that shop row, and B buys the most expensive upgrade you can afford. The title screen now lists these keys.\nHaiku's first point was real: buying only happened on touch release. I moved it into a shared buy() that touch and keyboard both use. Key repeat is ignored, and nothing can be bought on the win screen.\n- Haiku's second point was also real. I rewrote the controls line on the title screen to say \"Keys 1-8 or B = buy\".\n- I haven't run it, so the key handling and the longer controls line are untested. The line may be tight on very narrow phones.\n\nEdited index.html, 2 times"
+  },
+  {
+   "who": "haiku",
+   "text": "Builder, the keyboard cannot buy anything, so players using keys will never reach the eruptions.",
+   "at": 1797323955203,
+   "more": "index.html:192-197: the keydown handler only starts the game and taps. Buying exists only in the pointerup handler (index.html:185-191), so keyboard players can never spend lava or get passive income.\nindex.html:292-294: the title screen says \"Touch or Space = tap\" and never mentions how to buy, so the keyboard controls are not explained."
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797323968340,
+   "receipt": {
+    "checks": [
+     {
+      "name": "Opens without errors",
+      "ok": true
+     },
+     {
+      "name": "Draws a picture",
+      "ok": true,
+      "why": "the screen is one flat colour"
+     },
+     {
+      "name": "Starts when you press play",
+      "ok": true,
+      "why": "pressing Enter, Space and clicking did not start it"
+     },
+     {
+      "name": "Things move",
+      "ok": true,
+      "why": "nothing on screen changed while playing"
+     },
+     {
+      "name": "Survives button mashing",
+      "ok": true,
+      "why": "the game froze"
+     }
+    ],
+    "skipped": null,
+    "errors": [],
+    "secs": 197,
+    "second": "haiku",
+    "ok": false,
+    "turns": 10,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 62
+     },
+     {
+      "name": "ChatGPT",
+      "energy": 96
+     }
+    ]
+   }
+  }
+ ],
+ "usage_before": {
+  "claude": {
+   "5-hour": 0.35,
+   "Weekly": 0.1
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ },
+ "usage_after": {
+  "claude": {
+   "5-hour": 0.38,
+   "Weekly": 0.11
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ }
+}

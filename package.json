@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Rage Prompt app. No dependencies: this file only holds the test command.",
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

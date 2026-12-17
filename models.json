@@ -1,0 +1,37 @@
+{
+  "_about": "Every model Rage Prompt offers, per company, newest and strongest first. Edit this file when a company releases or retires a model. Models a person's own tool reports are merged in automatically at startup and after sign-in. 'id' is the seat's key (never change one: saved teams use it), 'model' is the exact name the tool accepts, 'plan' is the cheapest plan known to include it. Checked against official pages on 2026-12-15.",
+  "companies": {
+    "claude": { "name": "Anthropic", "models": [
+      { "id": "fable", "name": "Fable 5.2", "model": "fable", "about": "Claude's most capable model", "plan": "Claude Max" },
+      { "id": "opus", "name": "Opus 5.5", "model": "opus", "about": "Very strong at hard building work", "plan": "Claude Pro" },
+      { "id": "sonnet", "name": "Sonnet 5.5", "model": "sonnet", "about": "The all-rounder", "plan": "Claude Pro" },
+      { "id": "haiku", "name": "Haiku 5.5", "model": "haiku", "about": "Quick and light", "plan": "Claude Pro" }
+    ] },
+    "chatgpt": { "name": "OpenAI", "models": [
+      { "id": "gpt-6-3-astra", "name": "GPT-6.3 Astra", "model": "gpt-6.3-astra", "about": "OpenAI's newest coding model", "plan": "ChatGPT Plus" },
+      { "id": "gpt-6-2-sol", "name": "GPT-6.2 Sol", "model": "gpt-6.2-sol", "about": "Strong, with a very long memory", "plan": "ChatGPT Plus" },
+      { "id": "gpt-6-2-astra", "name": "GPT-6.2 Astra", "model": "gpt-6.2-astra", "about": "The previous Astra", "plan": "ChatGPT Plus" },
+      { "id": "gpt-6-1-sol", "name": "GPT-6.1 Sol", "model": "gpt-6.1-sol", "about": "Steady, with a very long memory", "plan": "ChatGPT Plus" },
+      { "id": "gpt-6-1-terra", "name": "GPT-6.1 Terra", "model": "gpt-6.1-terra", "about": "Balanced speed and skill", "plan": "ChatGPT Plus" },
+      { "id": "gpt-6-astra", "name": "GPT-6 Astra", "model": "gpt-6-astra", "about": "An earlier Astra", "plan": "ChatGPT Plus" },
+      { "id": "gpt-6-luna", "name": "GPT-6 Luna", "model": "gpt-6-luna", "about": "Fast and affordable, for easier jobs", "plan": "ChatGPT Free" }
+    ] },
+    "gemini": { "name": "Google", "models": [
+      { "id": "gemini-3-1-pro", "name": "Gemini 3.1 Pro", "model": "gemini-3.1-pro-preview", "about": "Google's strongest in Gemini CLI", "plan": "Gemini API key or Code Assist" },
+      { "id": "gemini-3-pro", "name": "Gemini 3 Pro", "model": "gemini-3-pro-preview", "about": "Strong all-rounder", "plan": "Gemini API key or Code Assist" },
+      { "id": "gemini-3-8-flash", "name": "Gemini 3.8 Flash", "model": "gemini-3.8-flash", "about": "Fast, and good with looks", "plan": "Gemini API key or Code Assist" },
+      { "id": "gemini-3-5-flash", "name": "Gemini 3.5 Flash", "model": "gemini-3.5-flash", "about": "Fast", "plan": "Gemini API key or Code Assist" },
+      { "id": "gemini-3-5-flash-lite", "name": "Gemini 3.5 Flash-Lite", "model": "gemini-3.5-flash-lite", "about": "The quickest and lightest", "plan": "Gemini API key or Code Assist" },
+      { "id": "gemini-2-5-pro", "name": "Gemini 2.5 Pro", "model": "gemini-2.5-pro", "about": "An older Pro", "plan": "Gemini API key or Code Assist" }
+    ] },
+    "grok": { "name": "xAI", "models": [
+      { "id": "grok-4-7", "name": "Grok 4.7", "model": "grok-4.7", "about": "xAI's strongest", "plan": "SuperGrok or an xAI key" },
+      { "id": "grok-build", "name": "Grok Build", "model": "grok-build", "about": "xAI's coding model", "plan": "SuperGrok or an xAI key" }
+    ] },
+    "deepseek": { "name": "DeepSeek", "models": [
+      { "id": "deepseek-v4-pro", "name": "DeepSeek V4 Pro", "model": "deepseek-v4-pro", "about": "DeepSeek's strongest. Paid per use", "plan": "DeepSeek API credit" },
+      { "id": "deepseek-flash", "name": "DeepSeek Flash", "model": "deepseek-flash", "about": "Fast and very cheap. Paid per use", "plan": "DeepSeek API credit" }
+    ] }
+  },
+  "aliases": { "chatgpt": "gpt-6-luna", "grok": "grok-build" }
+}

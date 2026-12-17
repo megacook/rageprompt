@@ -1,0 +1,25 @@
+# User data and test material: never in git
+/data/
+/games/
+/engine-trial/
+/.claude/
+# Build output
+/mac/out/
+/mac/launcher/build/
+/site/dist/
+/site/.netlify/
+node_modules/
+.netlify/
+# Secrets, just in case
+.env
+.env.*
+*.pem
+*.p12
+*.key
+# Junk
+.DS_Store
+*.log
+/mac/release/
+/win/out/
+/win/release/
+/win/test/out/

@@ -1,0 +1,1 @@
+Magma Tap (phone). Works on tap; volcano erupts with particles; 8 stages, 5M lava to win. Issues seen: title controls line runs off both screen edges; TAP TO START overlaps first shop row. Tester (Haiku) flagged keyboard cannot buy (receipt ok=false although 5/5 checks). No follow-up sent (saving allowance).

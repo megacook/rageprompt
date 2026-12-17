@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Tiny Ninja</title>
+<style>
+/*> Makes the page fill the whole window with no scrollbars or margins. */
+html,body{margin:0;height:100%;overflow:hidden;background:#120d2e;font-family:'Trebuchet MS',Verdana,sans-serif}
+canvas{touch-action:none;user-select:none;-webkit-user-select:none;display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+//> This keeps the picture sharp and sized to your window, even if you resize it.
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  makeCity();
+}
+addEventListener('resize', resize);
+
+//> The stars. 120 dots, each with its own twinkle speed, so the sky feels alive.
+const stars = Array.from({ length: 120 }, () => ({
+  x: Math.random(), y: Math.random() * 0.6,
+  r: Math.random() * 1.4 + 0.4, s: Math.random() * 3 + 1, p: Math.random() * 6
+}));
+
+//> Two layers of far-away buildings. Distant ones move slowly, which fakes depth. It's called parallax.
+let layers = [];
+function makeCity() {
+  const defs = [
+    { speed: 20, col: '#2a2060', min: 0.18, max: 0.38, w: [50, 110] },
+    { speed: 50, col: '#1a1445', min: 0.12, max: 0.28, w: [60, 130] }
+  ];
+  layers = defs.map(d => {
+    const b = []; let x = 0;
+    while (x < W + 400) {
+      const w = d.w[0] + Math.random() * (d.w[1] - d.w[0]);
+      b.push({ x, w, h: H * (d.min + Math.random() * (d.max - d.min)), win: Math.random() });
+      x += w + Math.random() * 10;
+    }
+    return { ...d, b, total: x, off: 0 };
+  });
+}
+
+//> The foreground rooftops with gaps between them. This is the path the ninja will run on.
+let roofs = [], roofX = 0;
+function makeRoofs() {
+  roofs = []; let x = 0;
+  while (x < Math.max(W, 2000) + 600) {
+    const w = 220 + Math.random() * 260, gap = 90 + Math.random() * 60;
+    roofs.push({ x, w, h: 22 + Math.random() * 14, tilt: Math.random() });
+    x += w + gap;
+  }
+}
+
+//> The moon: a pale glow, a bright disc and a few craters to give it character.
+function drawMoon(t) {
+  const mx = W * 0.68, my = H * 0.36, r = Math.min(W, H) * 0.34;
+  const glow = g.createRadialGradient(mx, my, r * 0.5, mx, my, r * 4);
+  glow.addColorStop(0, 'rgba(255,240,200,0.35)');
+  glow.addColorStop(1, 'rgba(255,240,200,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const d = g.createRadialGradient(mx - r * 0.3, my - r * 0.3, r * 0.1, mx, my, r);
+  d.addColorStop(0, '#fffbe8'); d.addColorStop(1, '#f2d9a0');
+  g.fillStyle = d; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill();
+  g.fillStyle = 'rgba(190,160,110,0.35)';
+  [[-0.3, 0.2, 0.2], [0.3, -0.25, 0.14], [0.25, 0.35, 0.1]].forEach(c => {
+    g.beginPath(); g.arc(mx + c[0] * r, my + c[1] * r, c[2] * r, 0, 7); g.fill();
+  });
+}
+
+//> This runs 60 times a second. It's called the game loop, and every game has one.
+let last = performance.now(), time = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  try {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
+    draw(dt);
+  } catch (e) { console.error(e); }
+}
+
+//> Is there a rooftop under this spot? The ninja asks this every frame to know if it can stand or must fall.
+function roofAt(px) {
+  const total = roofs[roofs.length - 1].x + roofs[roofs.length - 1].w + 120;
+  for (const r of roofs) {
+    let x = r.x - roofX;
+    while (x + r.w < -50) x += total;
+    if (px >= x && px <= x + r.w) return true;
+  }
+  return false;
+}
+
+//> Controls: tap, click, Space or Up to jump. Hold to jump higher. Touch works the same.
+let held = false, buffer = 0, userPlayed = false;
+function press() {
+  initAudio();
+  if (state === 'over') { if (overT > 0.25) startRun(); return; }
+  if (state === 'title') startRun();
+  held = true; buffer = 0.12; userPlayed = true;
+}
+function release() { held = false; }
+addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) { e.preventDefault(); if (!e.repeat) press(); } });
+addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW', 'Enter'].includes(e.code)) release(); });
+addEventListener('pointerdown', press);
+addEventListener('pointerup', release);
+
+//> The ninja's body in numbers: where its feet are, how fast it moves up or down, and its scarf points.
+const ninja = { y: 0, vy: 0, ground: true, coyote: 0, squash: 0, run: 0 };
+const scarf = Array.from({ length: 12 }, () => ({ x: 0, y: 0 }));
+const streaks = [];
+const SPEED = 320;
+
+function updateNinja(dt) {
+  const gy = H * 0.78, px = W * 0.25;
+  if (ninja.y === 0) ninja.y = gy;
+  buffer -= dt;
+  //> Gravity pulls the ninja down. Holding the button makes gravity weaker on the way up, so you leap higher.
+  if (!userPlayed && ninja.ground && !roofAt(px + 70)) { buffer = 0.1; held = true; }
+  if (!userPlayed && !ninja.ground && ninja.vy > 0) held = false;
+  ninja.coyote = ninja.ground ? 0.1 : ninja.coyote - dt;
+  if (buffer > 0 && ninja.coyote > 0) {
+    ninja.vy = -780; ninja.ground = false; ninja.coyote = 0; buffer = 0; ninja.squash = -0.35;
+    sfx('jump'); burst(px, ninja.y, '#b9a8ff', 7);
+  }
+  const grav = (held && ninja.vy < 0) ? 1500 : 2800;
+  const prev = ninja.y;
+  ninja.vy += grav * dt; ninja.y += ninja.vy * dt;
+  const over = !ninja.dead && (roofAt(px - 6) || roofAt(px + 6));
+  if (ninja.vy >= 0 && prev <= gy + 2 && ninja.y >= gy && over) {
+    if (!ninja.ground) { ninja.squash = 0.4; sfx('land'); burst(px, gy, '#8f7fd0', 9); if (state === 'play') shake = Math.max(shake, 4); }
+    ninja.y = gy; ninja.vy = 0; ninja.ground = true;
+  } else if (ninja.y > gy + 2 || ninja.vy < 0) ninja.ground = ninja.ground && ninja.y >= gy && over;
+  if (state === 'play' && ninja.y > gy + 70 && !over) die('fell');
+  if (ninja.y > H + 100 && state !== 'over') { ninja.y = gy - 40; ninja.vy = 0; for (let i = 0; i < 400 && !roofAt(px); i++) roofX += 10; }
+  ninja.squash *= Math.pow(0.001, dt);
+  ninja.run += dt * 14;
+  //> The scarf: each point follows the one before it, a little late. That lag is what makes it flutter.
+  const s = Math.max(0.8, H / 700), hx = px - 4 * s, hy = ninja.y - 22 * s + Math.min(0, ninja.vy * 0.004);
+  let tx = hx, ty = hy;
+  scarf.forEach((p, i) => {
+    if (p.x === 0) { p.x = tx - i * 4; p.y = ty; }
+    const wave = Math.sin(time * 18 - i * 0.9) * (1 + i * 0.5) * (ninja.ground ? 1 : 0.4) * (speed / 320);
+    const k = 1 - Math.pow(0.0005, dt);
+    p.x += (tx - (3 + speed / 55) * s - p.x) * k; p.y += (ty + wave * 0.6 + 1.5 - ninja.vy * 0.004 - p.y) * k;
+    tx = p.x; ty = p.y;
+  });
+  if (streaks.length < 14 && Math.random() < dt * 40)
+    streaks.push({ x: px - 8 * s, y: ninja.y - (4 + Math.random() * 20) * s, l: 30 + Math.random() * 50, a: 0.35 });
+  for (let i = streaks.length - 1; i >= 0; i--) {
+    const k = streaks[i]; k.x -= speed * 1.3 * dt; k.a -= dt * 0.7;
+    if (k.a <= 0) streaks.splice(i, 1);
+  }
+}
+
+function drawNinja() {
+  const s = Math.max(0.8, H / 700), px = W * 0.25, y = ninja.y;
+  streaks.forEach(k => {
+    g.strokeStyle = `rgba(200,190,255,${k.a})`; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(k.x + k.l, k.y); g.stroke();
+  });
+  g.strokeStyle = '#1e9bff'; g.lineCap = 'round';
+  for (let i = 1; i < scarf.length; i++) {
+    g.lineWidth = Math.max(1.5, (6 - i * 0.4) * s);
+    g.beginPath(); g.moveTo(scarf[i - 1].x, scarf[i - 1].y); g.lineTo(scarf[i].x, scarf[i].y); g.stroke();
+  }
+  g.save(); g.translate(px, y); g.scale(1 - ninja.squash * 0.4, 1 + ninja.squash); g.scale(s, s);
+  g.fillStyle = '#05030a'; g.strokeStyle = '#05030a'; g.lineWidth = 4;
+  const sw = ninja.ground ? Math.sin(ninja.run) * 7 : 6;
+  g.beginPath(); g.moveTo(0, -9); g.lineTo(-sw, 0); g.moveTo(0, -9); g.lineTo(sw * (ninja.ground ? 1 : -0.6), 0); g.stroke();
+  g.beginPath(); g.ellipse(0, -14, 5, 7, 0.2, 0, 7); g.fill();
+  g.beginPath(); g.arc(1, -24, 5, 0, 7); g.fill();
+  g.fillStyle = '#e8e0ff'; g.fillRect(2, -25, 4, 1.6);
+  g.fillStyle = '#1e9bff'; g.fillRect(-4, -22, 10, 2.5);
+  g.restore();
+}
+
+//> The rules. 'title' waits for you, 'play' is the run, 'over' is the end. Games call this a state.
+let state = 'title', dist = 0, best = 0, speed = 320, overT = 0, won = false, shake = 0, flash = 0, spawnT = 2;
+const WIN_AT = 400; let puffT = 0;
+const shur = [], parts = [];
+
+//> Starting a run wipes the slate: distance zero, no stars in the air, ninja back on a roof.
+function startRun() {
+  state = 'play'; dist = 0; speed = 320; won = false; shur.length = 0; parts.length = 0; spawnT = 2.5;
+  Object.assign(ninja, { y: H * 0.78 - 1, vy: 0, ground: false, dead: false, coyote: 0 });
+  roofX = 0; const px = W * 0.25;
+  for (let i = 0; i < 600 && !(roofAt(px - 60) && roofAt(px + 160)); i++) roofX += 10;
+  held = false; buffer = 0; userPlayed = true;
+}
+
+//> Sound, made from nothing. WebAudio builds each beep and whoosh from math, and starts only after your first tap.
+let ac = null, master = null, musicT = 0, note = 0;
+function initAudio() {
+  if (ac) return;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+  } catch (e) { ac = null; }
+}
+function tone(f0, f1, dur, type, vol, delay = 0) {
+  if (!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(v); v.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, vol, freq) {
+  if (!ac) return;
+  const n = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; v.gain.value = vol;
+  s.connect(f); f.connect(v); v.connect(master); s.start();
+}
+function sfx(k) {
+  if (!ac) return;
+  if (k === 'jump') { tone(300, 720, 0.16, 'square', 0.08); noise(0.12, 0.2, 2500); }
+  if (k === 'land') { tone(120, 50, 0.12, 'sine', 0.3); noise(0.08, 0.15, 600); }
+  if (k === 'hit') { noise(0.4, 0.5, 1500); tone(400, 60, 0.4, 'sawtooth', 0.2); }
+  if (k === 'fall') { tone(500, 60, 0.7, 'triangle', 0.25); }
+  if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.2, i * 0.12));
+}
+//> A calm tune of plucked notes that plays while you run. It gets quicker as you do.
+function music(dt) {
+  if (!ac || state !== 'play') return;
+  musicT -= dt;
+  if (musicT > 0) return;
+  const scale = [220, 262, 294, 330, 392, 440, 524, 588];
+  musicT = 0.55 - (speed - 320) / 900;
+  const f = scale[[0, 2, 4, 3, 5, 4, 2, 1][note++ % 8]];
+  tone(f, f * 0.99, 0.35, 'triangle', 0.12); if (note % 2 === 0) tone(f / 2, f / 2, 0.5, 'sine', 0.14);
+}
+
+//> Light: a cold glow around the ninja and a low mist on the horizon, added on top so the night feels deep.
+function drawLight() {
+  const px = W * 0.25, gy = H * 0.78, mist = g.createLinearGradient(0, gy - H * 0.2, 0, gy);
+  mist.addColorStop(0, 'rgba(140,110,220,0)'); mist.addColorStop(1, 'rgba(170,130,230,0.22)');
+  g.fillStyle = mist; g.fillRect(0, gy - H * 0.2, W, H * 0.2);
+  g.globalCompositeOperation = 'lighter';
+  const gl = g.createRadialGradient(px, ninja.y - 14, 2, px, ninja.y - 14, 110);
+  gl.addColorStop(0, 'rgba(255,90,110,0.22)'); gl.addColorStop(1, 'rgba(255,90,110,0)');
+  g.fillStyle = gl; g.fillRect(px - 120, ninja.y - 130, 240, 240);
+  g.globalCompositeOperation = 'source-over';
+}
+
+function burst(x, y, col, n) {
+  for (let i = 0; i < n && parts.length < 90; i++) {
+    const a = Math.random() * 6.28, v = 80 + Math.random() * 300;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: 0.6 + Math.random() * 0.5, col });
+  }
+}
+
+function die(why) {
+  if (state !== 'play') return;
+  state = 'over'; overT = 0; won = false; shake = 16; flash = 1; ninja.dead = true; ninja.ground = false;
+  ninja.why = why; best = Math.max(best, Math.floor(dist));
+  if (why === 'hit') ninja.vy = -500;
+  burst(W * 0.25, ninja.y - 14, '#e0243a', 30); sfx(why === 'hit' ? 'hit' : 'fall');
+}
+
+//> Shurikens: spinning throwing stars that fly at you. Jump over them. They get more frequent as you speed up.
+function updateGame(dt) {
+  const s = Math.max(0.8, H / 700), px = W * 0.25, gy = H * 0.78;
+  if (state === 'play') {
+    dist += speed * dt / 40; speed = 320 + Math.min(220, dist * 0.7);
+    if (Math.floor(dist) >= WIN_AT) { won = true; state = 'over'; overT = 0; best = WIN_AT; flash = 1; burst(px, ninja.y - 20, '#ffe9a0', 50); sfx('win'); }
+    if (ninja.ground && (puffT -= dt) < 0) { puffT = 0.09; parts.push({ x: px - 4, y: gy - 1, vx: -speed * 0.4, vy: -30 - Math.random() * 40, life: 0.35, col: '#7d6cc0' }); }
+    music(dt);
+    spawnT -= dt;
+    if (spawnT <= 0 && dist > 25) {
+      shur.push({ x: W + 40, y: gy - (14 + Math.random() * 30) * s, rot: 0 });
+      spawnT = Math.max(1.1, 2.8 - dist * 0.004) + Math.random() * 1.2;
+    }
+  } else overT += dt;
+  for (let i = shur.length - 1; i >= 0; i--) {
+    const k = shur[i]; k.x -= (speed + 140) * dt; k.rot += dt * 18;
+    if (state === 'play' && Math.hypot(k.x - px, k.y - (ninja.y - 14 * s)) < 13 * s) die('hit');
+    if (k.x < -40) shur.splice(i, 1);
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.life <= 0) parts.splice(i, 1);
+  }
+  shake *= Math.pow(0.002, dt); flash *= Math.pow(0.01, dt);
+}
+
+function drawShur() {
+  const s = Math.max(0.8, H / 700);
+  shur.forEach(k => {
+    g.save(); g.translate(k.x, k.y); g.rotate(k.rot); g.scale(s, s);
+    g.shadowColor = '#9ad'; g.shadowBlur = 10; g.fillStyle = '#cfd8f0';
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const r = i % 2 ? 4 : 12, a = i * Math.PI / 4; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.restore();
+  });
+  parts.forEach(p => { g.globalAlpha = Math.min(1, p.life * 2); g.fillStyle = p.col; g.fillRect(p.x, p.y, 4, 4); });
+  g.globalAlpha = 1;
+}
+
+//> The words on screen: your distance while running, and the title or the end card when not.
+function drawHUD() {
+  const ft = (t, x, y) => g.fillText(t, x, y, W - 24);
+  g.textAlign = 'center'; g.fillStyle = '#fff';
+  const f = n => `bold ${Math.round(n)}px 'Trebuchet MS',Verdana,sans-serif`;
+  const u = Math.min(W, H) / 600;
+  if (state === 'play') {
+    g.textAlign = 'left'; g.font = f(34 * u + 8); ft(Math.floor(dist) + ' m', 20, 50 * u + 10);
+    g.font = f(14 * u + 6); g.fillStyle = '#c9b8ff'; ft('Reach ' + WIN_AT + ' m to see the dawn', 22, 78 * u + 14);
+    return;
+  }
+  g.fillStyle = 'rgba(8,4,24,0.55)'; g.fillRect(0, H * 0.3, W, H * 0.34);
+  g.fillStyle = state === 'over' && !won ? '#ff5a6e' : '#fff';
+  g.shadowColor = '#e0243a'; g.shadowBlur = 20;
+  g.font = f(64 * u + 8);
+  ft(state === 'title' ? 'TINY NINJA' : won ? 'DAWN! YOU MADE IT' : (ninja.why === 'fell' ? 'YOU FELL' : 'SLICED'), W / 2, H * 0.43);
+  g.shadowBlur = 0; g.fillStyle = '#fff'; g.font = f(20 * u + 6);
+  if (state === 'title') {
+    ft('Tap, click or Space to jump. Hold to jump higher.', W / 2, H * 0.51);
+    g.fillStyle = '#c9b8ff'; ft('Leap the gaps. Dodge the stars. Run ' + WIN_AT + ' m.', W / 2, H * 0.56);
+  } else {
+    ft(Math.floor(dist) + ' m   Best ' + best + ' m', W / 2, H * 0.51);
+    g.fillStyle = '#c9b8ff'; ft('Tap, Enter or Space to run again', W / 2, H * 0.56);
+  }
+  if (state === 'title') { g.fillStyle = '#ffd36a'; ft('Press to start', W / 2, H * 0.61 + Math.sin(time * 4) * 3); }
+}
+
+function draw(dt) {
+  updateNinja(dt); updateGame(dt);
+  g.save(); g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0b0724'); sky.addColorStop(0.55, '#2b1a5e'); sky.addColorStop(1, '#6a3a8a');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+
+  stars.forEach(s => {
+    g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * s.s + s.p));
+    g.fillStyle = '#fff'; g.fillRect(s.x * W, s.y * H, s.r, s.r);
+  });
+  g.globalAlpha = 1;
+  drawMoon(time);
+
+  const ground = H * 0.78;
+  layers.forEach(l => {
+    l.off = (l.off + l.speed * dt) % l.total;
+    g.fillStyle = l.col;
+    l.b.forEach(b => {
+      for (const k of [0, l.total]) {
+        const x = b.x - l.off + k;
+        if (x > W || x + b.w < 0) continue;
+        g.fillRect(x, ground - b.h, b.w, b.h + 200);
+        g.fillStyle = 'rgba(255,200,110,0.55)';
+        for (let wy = ground - b.h + 14; wy < ground - 20; wy += 24)
+          for (let wx = x + 10; wx < x + b.w - 14; wx += 20)
+            if (((wx * 7 + wy * 3 + b.win * 100) | 0) % 5 === 0) g.fillRect(wx, wy, 6, 9);
+        g.fillStyle = l.col;
+      }
+    });
+  });
+
+  //> Rooftops slide past fast, 320 pixels a second, using elapsed time so any screen runs the same speed.
+  const total = roofs.length ? roofs[roofs.length - 1].x + roofs[roofs.length - 1].w + 120 : 1;
+  if (state !== 'over') roofX += speed * dt;
+  g.fillStyle = '#07040f';
+  roofs.forEach(r => {
+    let x = r.x - roofX;
+    while (x + r.w < -50) x += total + 0;
+    g.fillRect(x, ground, r.w, H - ground);
+    g.fillStyle = '#1d1442'; g.fillRect(x, ground, r.w, 3);
+    g.fillStyle = '#07040f';
+    g.fillRect(x + r.w * 0.2, ground - r.h, 26, r.h);
+  });
+  drawLight(); drawShur(); drawNinja();
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = vg; g.fillRect(-20, -20, W + 40, H + 40);
+  g.restore();
+  if (flash > 0.02) { g.fillStyle = `rgba(255,255,255,${flash * 0.5})`; g.fillRect(0, 0, W, H); }
+  drawHUD();
+}
+
+resize(); makeRoofs();
+//> Handy flags the app reads to check the game. Nothing to play yet, so they stay at zero.
+window.rage = { get started() { return state !== 'title'; }, get over() { return state === 'over'; }, get score() { return Math.floor(dist); } };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

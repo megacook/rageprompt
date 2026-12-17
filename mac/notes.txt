@@ -1,0 +1,3 @@
+Quieter, clearer screens: a calm preview while a game loads, plainer words, and no scrollbars.
+Long game names now show in full in the sidebar.
+Steadier: the app keeps running through unexpected errors, updates that stop halfway put the old version back, and stopped builds leave nothing running.

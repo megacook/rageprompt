@@ -1,0 +1,112 @@
+{
+ "slug": "tower-defense-garden-975f",
+ "label": "tower",
+ "name": "Tower Defense Garden",
+ "goal": "browser",
+ "team": [
+  {
+   "seat": "fable",
+   "role": "lead"
+  },
+  {
+   "seat": "sonnet",
+   "role": "builder"
+  },
+  {
+   "seat": "gpt-6-luna",
+   "role": "designer"
+  },
+  {
+   "seat": "haiku",
+   "role": "tester"
+  }
+ ],
+ "messages": [
+  {
+   "who": "you",
+   "text": "tower defense game in a garden. bugs walk along the path to eat the vegetables and you place different plants that shoot seeds at them. waves get harder and there's a big boss beetle at the end",
+   "rage": 0,
+   "at": 1797325482036
+  },
+  {
+   "who": "sonnet",
+   "text": "Bugs now march down the winding path while you plant four kinds of plant to stop them. The title screen shows the name and controls. A boss beetle with a health bar arrives after wave 8. Win or lose, you restart with one tap.",
+   "at": 1797326136337,
+   "more": "index.html has the garden, path and gardener, and window.rage now returns the live started, over and score values.\n- game.js holds the rules, the wave timetable (6 to 18 bugs, then the boss plus 8 guards), targeting and sound. draw.js paints the plants, the HUD, the plant bar, the boss bar and the title and end screens. fx.js adds light, pollen, glows and the music.\n- In this pass I gave the update and each draw step their own try/catch, so one bad frame can't freeze the game. The hover tile now turns red on occupied tiles too. I also removed the old title text that no longer matched.\n- I couldn't run the game, so none of it is tested.\n\nWrote index.html, 160 lines\nEdited index.html, 24 times\nWrote game.js, 191 lines\nWrote draw.js, 179 lines\nWrote fx.js, 53 lines\n\nGPT-6 Luna, Designer: Spend seeds to protect the vegetables, then survive the beetle\u2019s final charge!\n- Start with 35 seeds; plants cost 15, 25, 30, and 20 in bar order. Kills grant 4\u20138 seeds.\n- Use 10-second waves with 5-second breaks; spawn 6, 8, 10, 12, 14, 16, 18, then 1 boss plus 8 guards.\n- Set ant health to 2, snail 8, aphid 3; raise later-wave counts with tougher mixes, not sudden health spikes.\n- Make the boss beetle 60 health, slow, armored, and telegraphed; give a 15-second final wave so focused fire can win.\n\nHaiku 5.5, Tester: The game isn't built yet, so I can't yet tell whether taps, waves, the boss, or the win and lose screens work.\n- No game file exists in the working folder (~/rageprompt/games/tower-defense-garden-975f). I found nothing to read, so none of the Lead's three checks has been run.\n- Once the single HTML file is in that folder, I can test it. Ask me again and I'll check it.\n- Before handing off, make sure every plant can be placed with one tap on touch and one click on mouse. Placing should also work when a plant is selected from the bottom bar.\n- Make sure the wave counter reaches 8 and the boss appears after wave 8, then check the win screen shows and its Restart button resets wave, seeds, and lives.\n- Make sure the lose screen appears when the 10th vegetable is eaten, and its Restart button resets the game to a fresh start."
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797326157164,
+   "receipt": {
+    "checks": [],
+    "skipped": "You were looking at another game, so it was not play-tested",
+    "errors": [],
+    "secs": 480,
+    "second": "haiku",
+    "ok": true,
+    "turns": 9,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 43
+     },
+     {
+      "name": "ChatGPT",
+      "energy": 96
+     }
+    ]
+   }
+  },
+  {
+   "who": "you",
+   "text": "love it but pea shooter and sunflower sound like plants vs zombies. give all the plants our own names and looks so it's not a copy",
+   "rage": 0,
+   "at": 1797326198424
+  },
+  {
+   "who": "fable",
+   "text": "Renaming and redrawing all four plants as our own: Spitroot, Longthistle, Bramble Bomber and Chillcap. They play exactly the same as before.",
+   "at": 1797326439067,
+   "more": "Sonnet 5.5: The four plants now have their own names, looks and shots: Spitroot, Longthistle, Bramble Bomber and Chillcap. The shop buttons and the line that names the selected plant use the new names. Stats and costs are unchanged.\n\n- Spitroot: a squat purple turnip with a wide open mouth that turns toward the bug. It spits purple pips.\n- Longthistle: a tall blue-violet thistle with a spiky head. It fires one long needle.\n- Bramble Bomber: a tangle of dark-red briar with thorns and a big berry on top. It lobs red berries.\n- Chillcap: a frosted pale-blue mushroom with ice crystals. It puffs icy spores.\n\nNone of them has a smiling face, a pea-pod head or a yellow petal ring. I haven't run the game, so none of this is tested.\ngame.js: the PLANTS table has the new names, descriptions and shot colours. The colours also feed the sparks, glows and splash rings.\n- draw.js: I rewrote drawPlant and the shot drawings for all four plants. The old eyes() helper is now unused, and I left it in.\n- The shop buttons handle one-word names now. I lowered the name font size and made the side-by-side layout need 170px, so long names don't overflow.\n- The title screen never named any plants, so it needed no change.\n\nEdited draw.js, 5 times\nEdited game.js"
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797326519421,
+   "receipt": {
+    "checks": [],
+    "skipped": "You were looking at another game, so it was not play-tested",
+    "errors": [],
+    "secs": 89,
+    "second": null,
+    "ok": null,
+    "turns": 2,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 39
+     }
+    ]
+   }
+  }
+ ],
+ "usage_before": {
+  "claude": {
+   "5-hour": 0.48,
+   "Weekly": 0.12
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ },
+ "usage_after": {
+  "claude": {
+   "5-hour": 0.61,
+   "Weekly": 0.13
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ }
+}

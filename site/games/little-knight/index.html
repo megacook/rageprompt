@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Little Knight: Tower Climb</title>
+<style>
+/*> The page itself: no margins, no scrollbars, just the canvas filling the window. */
+html,body{margin:0;height:100%;overflow:hidden;background:#1a0b2e;font-family:"Trebuchet MS",Verdana,sans-serif}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+//> This sets up the canvas, the drawing surface, and makes it follow the window size.
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);buildSky()}
+addEventListener('resize',resize);
+
+//> Stars, clouds and embers are made once, each with its own random size and speed.
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*0.5,r:rnd(.4,1.4),p:rnd(0,6)}));
+const clouds=Array.from({length:7},()=>({x:Math.random(),y:rnd(.1,.55),w:rnd(120,300),s:rnd(4,14),a:rnd(.25,.5)}));
+const embers=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),s:rnd(15,50),r:rnd(1,2.6),p:rnd(0,6)}));
+const bricks=[];for(let i=0;i<400;i++)bricks.push({x:Math.random(),y:Math.random(),w:rnd(8,18),a:rnd(.04,.12)});
+
+let sky;
+//> The sunset sky: a gradient from deep purple at the top to glowing orange at the horizon.
+function buildSky(){sky=ctx.createLinearGradient(0,0,0,H);
+sky.addColorStop(0,'#1e0f3d');sky.addColorStop(.35,'#6b2a6e');sky.addColorStop(.62,'#d4506a');
+sky.addColorStop(.82,'#ff9a4a');sky.addColorStop(1,'#ffd27a')}
+
+//> The sun, a big glowing disc half sunk behind the far hills.
+function drawSun(t){const x=W*.68,y=H*.74,r=Math.min(W,H)*.17;
+let g=ctx.createRadialGradient(x,y,r*.4,x,y,r*3.2);g.addColorStop(0,'rgba(255,220,140,.7)');g.addColorStop(1,'rgba(255,140,80,0)');
+ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+g=ctx.createLinearGradient(0,y-r,0,y+r);g.addColorStop(0,'#fff3c0');g.addColorStop(1,'#ffb35a');
+ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+
+//> Far mountains in layers. Further ones are paler, which makes the world feel deep.
+function hills(base,amp,col,seed,off){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
+for(let x=0;x<=W+10;x+=10)ctx.lineTo(x,H*base-Math.sin(x*.004+seed+off)*amp-Math.sin(x*.011+seed*2)*amp*.4);
+ctx.lineTo(W,H);ctx.fill()}
+
+//> The tower: a tall dark silhouette with crooked battlements, glowing windows and falling dust.
+function drawTower(t){const tw=Math.min(W*.42,300),x=W*.5-tw/2+Math.sin(t*.3)*2;
+ctx.fillStyle='#1b0d24';ctx.fillRect(x,H*.12,tw,H);
+for(let i=0;i<6;i++){const bx=x+i*(tw/6);if(i%2==0||i==5)ctx.fillRect(bx,H*.12-26-(i*7%13),tw/6-4,30)}
+ctx.fillRect(x-12,H*.12+40,tw+24,16);ctx.fillRect(x-12,H*.5,tw+24,14);
+ctx.fillStyle='rgba(120,60,110,.35)';ctx.fillRect(x+tw-14,H*.12,14,H);
+for(let i=0;i<7;i++){const wy=H*.2+i*H*.1,wx=x+tw*(i%2?.3:.62),f=.75+Math.sin(t*3+i*2)*.25;
+ctx.fillStyle='rgba(255,170,70,'+f+')';ctx.beginPath();ctx.moveTo(wx-7,wy+24);ctx.lineTo(wx-7,wy+8);ctx.arc(wx,wy+8,7,Math.PI,0);ctx.lineTo(wx+7,wy+24);ctx.fill()}
+ctx.fillStyle='#0f0618';for(const b of bricks){if(b.x*tw>tw)continue;ctx.globalAlpha=b.a;ctx.fillRect(x+b.x*tw,b.y*H,b.w,3)}ctx.globalAlpha=1;
+return{x,tw}}
+
+//> Crumbling chunks drift off the tower and tumble down. This is a hint of what is coming.
+const chunks=Array.from({length:10},()=>({x:Math.random(),y:Math.random(),s:rnd(20,60),sz:rnd(5,12),r:rnd(0,6),v:rnd(-2,2)}));
+function drawChunks(t,tw){for(const c of chunks){c.y+=c.s/H/60;c.r+=c.v*.016;if(c.y>1){c.y=0.1;c.x=Math.random()}
+ctx.save();ctx.translate(W*.5+(c.x-.5)*tw*1.5,c.y*H);ctx.rotate(c.r);ctx.fillStyle='#1b0d24';ctx.fillRect(-c.sz/2,-c.sz/2,c.sz,c.sz*.7);ctx.restore()}}
+
+//> Reading the keyboard and touch buttons. Each key is remembered as held or not, so we can ask any time.
+const keys={};let lastInput=-99,jumpPressed=false;
+addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space','KeyA','KeyD','KeyW'].includes(e.code))e.preventDefault();
+if(!keys[e.code]&&(e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW'))jumpPressed=true;keys[e.code]=true;lastInput=T});
+addEventListener('keyup',e=>{keys[e.code]=false});
+const touch={l:false,r:false};
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;touch.l=touch.r=touch.j=false});
+function touchBtns(e){e.preventDefault();touch.l=touch.r=touch.j=false;for(const p of e.touches){if(p.clientX>=W*.4)touch.j=true;
+if(p.clientY<H*.5&&p.clientX>W*.5&&false)continue;
+if(p.clientX<W*.2)touch.l=true;else if(p.clientX<W*.4)touch.r=true;else if(!e.changedTouches||[...e.changedTouches].includes(p))jumpPressed=true}lastInput=T;touchSeen=true;if(e.type=='touchstart'&&state!='play')startGame()}
+['touchstart','touchmove','touchend','touchcancel'].forEach(n=>cv.addEventListener(n,touchBtns,{passive:false}));
+
+//> The knight. Position, speed and timers live here. "vx" and "vy" mean how fast he moves sideways and up or down.
+const P={x:0,y:0,vx:0,vy:0,face:1,ground:false,coyote:0,buffer:0,sq:1,run:0,w:26,h:38,init:false};
+const parts=[];
+function puff(x,y,n,c){for(let i=0;i<n&&parts.length<200;i++)parts.push({x,y,vx:rnd(-60,60),vy:rnd(-90,-10),l:rnd(.3,.6),m:.6,c})}
+let demoT=0,demoDir=1;
+//> Movement, with forgiving tricks: coyote time lets you jump just after leaving a ledge, and a jump buffer remembers an early press.
+function updatePlayer(dt){
+if(!P.init){P.x=0;P.y=0;P.init=true}
+let dir=0,demo=state=='title';
+if(demo){demoT-=dt;if(demoT<=0){demoT=rnd(.8,2);demoDir=Math.random()<.2?0:(Math.random()<.5?-1:1);if(Math.random()<.6)jumpPressed=true}
+dir=demoDir;if(P.x<-150)demoDir=1;if(P.x>150)demoDir=-1}
+else dir=((keys.ArrowRight||keys.KeyD||touch.r)?1:0)-((keys.ArrowLeft||keys.KeyA||touch.l)?1:0);
+const top=800*(P.ground?1:.7),tgt=dir*230;
+P.vx+=Math.sign(tgt-P.vx)*Math.min(Math.abs(tgt-P.vx),(dir?top:top*1.2)*dt);
+if(state=='over')dir=0;
+if(dir)P.face=dir;
+if(jumpPressed){P.buffer=.12;jumpPressed=false}P.buffer-=dt;
+P.coyote=P.ground?.1:P.coyote-dt;
+if(P.buffer>0&&P.coyote>0){P.vy=-560;P.ground=false;P.coyote=0;P.buffer=0;P.sq=1.35;puff(P.x,P.y,8,'#e8b38a');sfx('jump')}
+const hold=keys.Space||keys.ArrowUp||keys.KeyW||touch.j;
+P.vy+=(P.vy<0&&!hold&&!demo?2600:1500)*dt;
+const py0=P.y;P.x+=P.vx*dt;P.y+=P.vy*dt;
+P.x=Math.max(-COLW+14,Math.min(COLW-14,P.x));
+const was=P.ground;P.ground=false;
+//> Landing: the knight only lands on a block when falling onto its top, so you can jump up through blocks from below.
+if(P.vy>=0)for(const p of plats){if(p.fall||P.x<p.x-p.w/2-4||P.x>p.x+p.w/2+4||py0>p.y+4||P.y<p.y)continue;
+P.y=p.y;if(!was&&P.vy>200){P.sq=.65;puff(P.x,P.y,10,'#e8b38a');sfx('land');shake=Math.max(shake,Math.min(4,P.vy/250))}P.vy=0;P.ground=true;
+if(p.cr&&p.t<0){p.t=1.5;sfx('crack');spark(p.x,p.y,6,'#ffb070',90)}if(p.summit)endGame(true);break}
+P.sq+=(1-P.sq)*Math.min(1,dt*14);
+if(P.ground&&Math.abs(P.vx)>60){P.run+=dt*Math.abs(P.vx)*.05;if(Math.random()<.2)puff(P.x-P.face*8,P.y,1,'#d9a07a')}else P.run=0;
+for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.l-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=200*dt;if(q.l<=0)parts.splice(i,1)}}
+
+//> Drawing the knight from simple shapes: boots, steel armour, a plume, a sword and a glowing visor.
+function drawPlayer(){const s=1.15;
+ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(P.x,P.y+2,16*s,4*s,0,0,7);ctx.fill();
+for(const q of parts){ctx.globalAlpha=Math.max(0,q.l/q.m)*.7;ctx.fillStyle=q.c;ctx.beginPath();ctx.arc(q.x,q.y,3,0,7);ctx.fill()}ctx.globalAlpha=1;
+ctx.save();if(inv>0&&Math.floor(T*20)%2)ctx.globalAlpha=.4;ctx.translate(P.x,P.y);ctx.scale(P.face*s/P.sq*1.0*(P.sq>1?1:1),s*P.sq);
+const b=Math.sin(P.run)*4,bob=P.ground?Math.abs(Math.sin(P.run))*-2:0;ctx.translate(0,bob);
+ctx.fillStyle='#4a2a3a';ctx.fillRect(-9+b,-8,8,8);ctx.fillRect(1-b,-8,8,8);
+let g=ctx.createLinearGradient(-12,0,12,0);g.addColorStop(0,'#8e9bb8');g.addColorStop(.5,'#e4ebf7');g.addColorStop(1,'#6a6f94');
+ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(-11,-26,22,20,5);ctx.fill();
+ctx.fillStyle='#c0392b';ctx.fillRect(-12,-12,24,4);
+ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,-31,10,0,7);ctx.fill();
+ctx.fillStyle='#ffb347';ctx.fillRect(1,-34,10,4);
+ctx.fillStyle='#d6392b';ctx.beginPath();ctx.moveTo(-3,-40);ctx.quadraticCurveTo(-14-Math.abs(P.vx)*.03,-48,-16-Math.abs(P.vx)*.04,-36+Math.min(0,P.vy)*.02);ctx.quadraticCurveTo(-8,-38,-3,-40);ctx.fill();
+ctx.fillStyle='#ffe9a8';ctx.fillRect(12,-24-b*.5,3,-14+4);ctx.fillRect(10,-25,7,2);
+ctx.restore()}
+
+//> The rules of the game: which screen we are on, the score, three hearts, and the rubble chasing you up.
+let state='title',win=false,score=0,hearts=3,inv=0,playT=0,overT=-9,coinsGot=0,maxH=0,lossMsg='';
+let rubbleY=330,camY=0,camBest=0,shake=0,flash=0,touchSeen=('ontouchstart' in window)||navigator.maxTouchPoints>0,Z=1,plats=[],coins=[],bats=[];
+const TOPY=-5400,COLW=260,gold='#ffd34d';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+//> Building the tower: about 70 stone blocks, each one jump above the last. Some are cracked and crumble.
+function genWorld(){plats=[{x:0,y:0,w:1400,h:400,floor:true}];coins=[];
+let px=0,py=0,prevC=true;
+while(py>TOPY+90){py-=rnd(58,82);const w=rnd(92,126);
+let nx=clamp(px+rnd(-160,160),-COLW+w/2,COLW-w/2);
+const cr=!prevC&&py<-300&&Math.random()<.3;prevC=cr;
+plats.push({x:nx,y:py,w,h:20,cr,t:-1});
+if(Math.random()<.55)coins.push({x:nx,y:py-38,ph:rnd(0,6),got:false});px=nx}
+plats.push({x:0,y:TOPY,w:360,h:30,summit:true})}
+genWorld();
+//> Starting or restarting: everything goes back to the beginning at once, so you can try again instantly.
+function startGame(){if(state=='over'&&T-overT<.35)return;genWorld();
+state='play';win=false;score=0;hearts=3;inv=0;playT=0;coinsGot=0;maxH=0;rubbleY=330;camY=camBest=0;shake=flash=0;bats=[];parts.length=0;
+Object.assign(P,{x:0,y:0,vx:0,vy:0,ground:true,coyote:.1,buffer:0,sq:1});jumpPressed=false;sfx('start')}
+function endGame(w){if(state!='play')return;state='over';win=w;overT=T;
+sfx(w?'win':'lose');if(w)spark(P.x,P.y-40,40,gold,320);else{shake=14;flash=.6;stop=.15;puff(P.x,P.y-20,16,'#ff8a3a');spark(P.x,P.y-20,30,'#ff8a3a',300)}}
+function hurt(){if(inv>0||state!='play')return;hearts--;inv=1.4;P.vy=-340;P.ground=false;shake=10;flash=.5;stop=.12;puff(P.x,P.y-20,14,'#ff5a6a');spark(P.x,P.y-20,22,'#ff6a7a',300);sfx('hurt');
+if(hearts<=0){lossMsg='The bats got you';endGame(false)}}
+addEventListener('keydown',e=>{if((e.code=='Enter'||e.code=='Space')&&!e.repeat&&state!='play')startGame()});
+cv.addEventListener('pointerdown',()=>{if(state!='play')startGame()});
+
+//> Bats. Each one sweeps across the tower, flaps its wings, and flies back at a new height.
+function placeBat(b){b.dir=Math.random()<.5?1:-1;b.x=-b.dir*380;b.y=P.y-rnd(90,300);b.sp=rnd(70,95)+Math.min(60,playT*.4);return b}
+const batY=b=>b.y+Math.sin(T*3+b.ph)*14;
+function drawBat(b){const f=Math.sin(T*16+b.ph);ctx.save();ctx.translate(b.x,batY(b));
+ctx.fillStyle='#2a1238';ctx.strokeStyle='rgba(255,120,160,.5)';ctx.lineWidth=1.5;
+for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(s*4,-3);ctx.quadraticCurveTo(s*20,-18*f-8,s*32,-4*f+2);ctx.quadraticCurveTo(s*22,2,s*17,7);ctx.quadraticCurveTo(s*10,2,s*4,6);ctx.fill();ctx.stroke()}
+ctx.beginPath();ctx.ellipse(0,0,7,9,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-6,-6);ctx.lineTo(-5,-15);ctx.lineTo(-1,-8);ctx.moveTo(6,-6);ctx.lineTo(5,-15);ctx.lineTo(1,-8);ctx.fill();
+ctx.fillStyle='#ff4a5a';ctx.beginPath();ctx.arc(-3,-2,2,0,7);ctx.arc(3,-2,2,0,7);ctx.fill();ctx.restore()}
+
+//> Updating the world every frame: rubble rises, blocks crumble, bats fly, coins get grabbed. This is the game logic.
+function updateGame(dt){Z=Math.min(W/540,H/620);const play=state=='play';
+if(play){playT+=dt;if(playT>6)rubbleY-=56*dt;inv-=dt;
+for(const p of plats){if(p.cr&&p.t>=0&&!p.fall){p.t-=dt;if(p.t<=0){p.fall=true;p.fy=0;p.fv=0;puff(p.x,p.y+10,10,'#a0788a');spark(p.x,p.y+10,8,'#ffb070',140);sfx('rock');shake=Math.max(shake,3)}}
+if(p.fall){p.fv+=1500*dt;p.fy+=p.fv*dt}}
+const want=playT<15?0:Math.min(5,1+Math.floor((playT-15)/20));
+while(bats.length<want)bats.push(placeBat({ph:rnd(0,6)}));
+for(const b of bats){b.x+=b.dir*b.sp*dt;if(Math.abs(b.x)>400||b.y>camY+H*.35/Z)placeBat(b);
+if(Math.hypot(P.x-b.x,(P.y-22)-batY(b))<22)hurt()}
+for(const c of coins)if(!c.got&&Math.abs(P.x-c.x)<24&&Math.abs((P.y-20)-c.y)<32){c.got=true;coinsGot++;puff(c.x,c.y,10,gold);spark(c.x,c.y,14,'#ffe27a',220);pop(c.x,c.y-14,'+50',gold);sfx('coin');P.sq=1.15}}
+updatePlayer(dt);
+if(play){if(P.y>rubbleY+4){lossMsg='The rubble caught you';endGame(false)}
+maxH=Math.max(maxH,-P.y)}
+score=coinsGot*50+Math.floor(maxH/10)+(win?500:0);
+if(P.ground)camBest=Math.min(camBest,P.y);if(P.y<camBest-60)camBest=P.y+60;
+camY+=(camBest-camY)*Math.min(1,dt*5);shake=Math.max(0,shake-dt*30);flash=Math.max(0,flash-dt*1.5);
+if(state!='over'&&Math.random()<.6)puff(rnd(-W/2/Z,W/2/Z),rubbleY,1,'#ffa040');
+if(state=='over'&&win&&Math.random()<.5)puff(P.x+rnd(-50,50),P.y-60,2,gold);audioTick(dt)}
+
+//> The stone column behind the blocks, drawn with brick lines so the climb looks like it is inside a tower.
+function drawWall(){const top=camY-H*.72/Z-20,bot=camY+H*.4/Z+20;
+ctx.fillStyle='rgba(24,10,34,.62)';ctx.fillRect(-COLW-14,top,COLW*2+28,bot-top);
+ctx.strokeStyle='rgba(255,140,90,.10)';ctx.lineWidth=2;ctx.beginPath();
+for(let y=Math.floor(top/44)*44;y<bot;y+=44){ctx.moveTo(-COLW-14,y);ctx.lineTo(COLW+14,y);
+for(let x=-COLW-14+((y/44)&1)*40;x<COLW+14;x+=80){ctx.moveTo(x,y);ctx.lineTo(x,y+44)}}
+ctx.stroke();ctx.fillStyle='rgba(255,150,90,.28)';ctx.fillRect(-COLW-16,top,4,bot-top);ctx.fillRect(COLW+12,top,4,bot-top)}
+
+//> One floating stone block. Cracked ones shake and flash red just before they drop away.
+function drawPlat(p){const xs=W/2/Z+30;
+if(p.floor){const g=ctx.createLinearGradient(0,0,0,400);g.addColorStop(0,'#6a4a68');g.addColorStop(1,'#1b0d24');ctx.fillStyle=g;ctx.fillRect(-xs,0,xs*2,400);ctx.fillStyle='#ffb27a';ctx.fillRect(-xs,0,xs*2,4);return}
+let ox=0,oy=0;if(p.fall){oy=p.fy;ctx.globalAlpha=clamp(1-p.fy/400,0,1)}else if(p.cr&&p.t>=0)ox=rnd(-1.6,1.6)*(p.t<1?1:.4);
+const x=p.x-p.w/2+ox,y=p.y+oy,w=p.w,h=p.h;
+const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,p.cr?'#a0707a':'#9a7a92');g.addColorStop(1,p.cr?'#5a3040':'#4a3358');
+ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w-6,y+h);ctx.lineTo(x+w*.7,y+h+6);ctx.lineTo(x+w*.4,y+h);ctx.lineTo(x+6,y+h+4);ctx.closePath();ctx.fill();
+ctx.fillStyle='#ffc58a';ctx.fillRect(x,y,w,3);
+ctx.strokeStyle='rgba(20,5,30,.4)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+w*.33,y+3);ctx.lineTo(x+w*.33,y+h);ctx.moveTo(x+w*.66,y+3);ctx.lineTo(x+w*.66,y+h);ctx.stroke();
+if(p.cr){ctx.beginPath();ctx.moveTo(x+w*.5,y);ctx.lineTo(x+w*.45,y+8);ctx.lineTo(x+w*.55,y+13);ctx.lineTo(x+w*.5,y+h);ctx.stroke();
+if(p.t>=0&&p.t<1&&Math.floor(T*14)%2){ctx.fillStyle='rgba(255,90,60,.35)';ctx.fillRect(x,y,w,h)}}
+if(p.summit){ctx.fillStyle='#e4ebf7';ctx.fillRect(p.x-2,y-80,4,80);ctx.fillStyle='#d6392b';ctx.beginPath();ctx.moveTo(p.x+2,y-80);
+for(let i=0;i<=20;i+=5)ctx.lineTo(p.x+2+i*1.6,y-80+Math.sin(T*6+i*.4)*3+i*.1);for(let i=20;i>=0;i-=5)ctx.lineTo(p.x+2+i*1.6,y-56+Math.sin(T*6+i*.4)*3);ctx.fill()}
+ctx.globalAlpha=1}
+function drawCoin(c){const y=c.y+Math.sin(T*3+c.ph)*3,sx=Math.abs(Math.cos(T*4+c.ph))*.8+.2;
+ctx.save();ctx.translate(c.x,y);ctx.fillStyle='rgba(255,210,80,.25)';ctx.beginPath();ctx.arc(0,0,16,0,7);ctx.fill();
+ctx.scale(sx,1);ctx.fillStyle=gold;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill();ctx.fillStyle='#fff0a0';ctx.beginPath();ctx.arc(-2,-2,4,0,7);ctx.fill();
+ctx.strokeStyle='#c98a1a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.stroke();ctx.restore()}
+
+//> The rubble line: a glowing wave of broken stone climbing up the tower. If it touches you, you lose.
+function drawRubble(){const xs=W/2/Z+30,top=rubbleY,bot=camY+H/Z;
+let g=ctx.createLinearGradient(0,top-140,0,top);g.addColorStop(0,'rgba(255,120,40,0)');g.addColorStop(1,'rgba(255,120,40,.45)');ctx.fillStyle=g;ctx.fillRect(-xs,top-140,xs*2,140);
+g=ctx.createLinearGradient(0,top,0,top+260);g.addColorStop(0,'#ff7a2a');g.addColorStop(.1,'#4a1a2e');g.addColorStop(1,'#12061a');
+ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-xs,bot);
+for(let x=-xs;x<=xs+20;x+=20)ctx.lineTo(x,top+Math.sin(x*.07+T*2)*6-Math.abs(Math.sin(x*12.9))*14);
+ctx.lineTo(xs,bot);ctx.fill();
+ctx.fillStyle='#1b0d24';for(let x=-xs;x<xs;x+=46){const h=8+Math.abs(Math.sin(x*3.1))*16;ctx.beginPath();ctx.moveTo(x,top+20);ctx.lineTo(x+10,top+20-h);ctx.lineTo(x+30,top+20);ctx.fill()}}
+
+//> Drawing the whole world through a camera that follows the knight up, with screen shake on hits.
+function drawGame(dt0){const dt=stop>0?dt0*.15:dt0;stop-=dt0;updateGame(dt);
+ctx.fillStyle='rgba(25,8,70,'+clamp(-P.y/-TOPY,0,1)*.4+')';ctx.fillRect(0,0,W,H);ctx.save();
+ctx.translate(W/2+(shake?rnd(-shake,shake):0),H*.68+(shake?rnd(-shake,shake):0));ctx.scale(Z,Z);ctx.translate(0,-camY);
+drawWall();for(const p of plats)if(p.y>camY-H*.75/Z&&p.y<camY+H*.4/Z)drawPlat(p);
+for(const c of coins)if(!c.got&&Math.abs(c.y-camY)<H)drawCoin(c);
+drawPlayer();drawRubble();for(const b of bats)drawBat(b);drawLight();drawSparks(dt);drawPops(dt);ctx.restore()}
+
+//> The heads-up display: hearts, score, and a tall bar showing you and the rubble racing to the top.
+function heart(x,y,full){ctx.save();ctx.translate(x,y);ctx.scale(1.1,1.1);ctx.beginPath();ctx.moveTo(0,9);ctx.bezierCurveTo(-18,-2,-8,-15,0,-6);ctx.bezierCurveTo(8,-15,18,-2,0,9);
+if(full){ctx.fillStyle='#ff4d5e';ctx.fill()}ctx.strokeStyle=full?'#ffd0d5':'rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.stroke();ctx.restore()}
+function txt(s,x,y,size,col,al){ctx.font='800 '+size+'px "Trebuchet MS",Verdana,sans-serif';ctx.textAlign=al||'center';ctx.textBaseline='middle';
+ctx.lineWidth=size*.14;ctx.lineJoin='round';ctx.strokeStyle='rgba(20,5,30,.85)';ctx.strokeText(s,x,y);ctx.fillStyle=col||'#fff';ctx.fillText(s,x,y)}
+function drawHUD(){const dz=state=='play'?clamp(1-(rubbleY-P.y)/260,0,1):0;
+if(dz>0){const g=ctx.createLinearGradient(0,H*.55,0,H);g.addColorStop(0,'rgba(255,60,30,0)');g.addColorStop(1,'rgba(255,60,30,'+dz*(.3+Math.sin(T*8)*.1)+')');ctx.fillStyle=g;ctx.fillRect(0,H*.55,W,H*.45)}
+if(flash>0){ctx.fillStyle='rgba(255,40,50,'+flash*.6+')';ctx.fillRect(0,0,W,H)}
+if(state!='title'){for(let i=0;i<3;i++)heart(30+i*36,34,i<hearts);txt(String(score),W-44,34,26,gold,'right');
+const bx=W-20,t=H*.18,bh=H*.6,fy=v=>t+bh*(1-clamp(v/TOPY,0,1));
+ctx.fillStyle='rgba(20,5,30,.55)';ctx.fillRect(bx-3,t,6,bh);ctx.fillStyle=gold;ctx.fillRect(bx-8,t-6,16,5);
+ctx.fillStyle='#ff5a3a';ctx.beginPath();ctx.arc(bx,fy(rubbleY),6,0,7);ctx.fill();ctx.fillStyle='#e4ebf7';ctx.beginPath();ctx.arc(bx,fy(P.y),6,0,7);ctx.fill()}
+if(touchSeen&&state=='play')for(const[bx,a]of[[.1,-1],[.3,1],[.82,0]]){const x=W*bx,y=H-80;ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(x,y,40,0,7);ctx.fill();
+ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();if(a)ctx.moveTo(x+a*14,y),ctx.lineTo(x-a*10,y-16),ctx.lineTo(x-a*10,y+16);else ctx.moveTo(x,y-16),ctx.lineTo(x-16,y+10),ctx.lineTo(x+16,y+10);ctx.fill()}
+if(state!='play'){ctx.fillStyle='rgba(20,5,30,.5)';ctx.fillRect(0,0,W,H);const u=Math.min(W*.11,80),pulse=.65+Math.sin(T*4)*.35;
+if(state=='title'){txt('LITTLE KNIGHT',W/2,H*.2,u,'#ffd9a0');txt('TOWER CLIMB',W/2,H*.2+u*.8,u*.5,'#ff8a5a');
+const s=Math.min(W*.042,19);txt('Climb to the top before the tower falls apart',W/2,H*.42,s,'#fff');txt(touchSeen?'Left buttons move, tap the right side to jump':'Left / Right to move, Space or Up to jump',W/2,H*.42+s*1.7,s,'#ffe7c0');txt('Dodge the bats, grab the coins',W/2,H*.42+s*3.4,s,'#ffe7c0')}
+else{txt(win?'YOU REACHED THE TOP!':lossMsg.toUpperCase(),W/2,H*.3,Math.min(W*.075,54),win?gold:'#ff8a6a');txt('Score '+score,W/2,H*.3+u*.8,u*.5,'#fff')}
+ctx.globalAlpha=pulse;txt(state=='title'?'Press Enter, Space or tap to start':'Press Enter, Space or tap to try again',W/2,H*.78,Math.min(W*.05,26),gold);ctx.globalAlpha=1}}
+
+//> Sound, built from nothing with WebAudio: tiny synths make every beep and thump. It wakes only after your first key or tap.
+let AC=null,master,rumGain,nbuf,musT=0,step=0,stop=0;
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();
+master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);
+nbuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+const s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=130;
+rumGain=AC.createGain();rumGain.gain.value=0;s.connect(f);f.connect(rumGain);rumGain.connect(master);s.start()}catch(e){AC=null}}
+['keydown','pointerdown','touchstart'].forEach(n=>addEventListener(n,initAudio,{passive:true}));
+function tone(f,d,type,v,sl,dl){if(!AC)return;const t=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';
+o.frequency.setValueAtTime(f,t);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(20,sl),t+d);
+g.gain.setValueAtTime(v||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02)}
+function noise(d,v,fq,type,dl){if(!AC)return;const t=AC.currentTime+(dl||0),s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+s.buffer=nbuf;f.type=type||'lowpass';f.frequency.value=fq;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.5);s.stop(t+d+.02)}
+//> Every sound effect has a name. Jump is a quick rising beep, a hurt is a low thud plus a falling buzz.
+function sfx(n){if(!AC)return;
+if(n=='jump')tone(280,.16,'square',.09,640);
+else if(n=='land')noise(.12,.25,500);
+else if(n=='coin'){tone(988,.08,'square',.1);tone(1319,.25,'square',.1,null,.07)}
+else if(n=='crack'){noise(.25,.3,1800,'bandpass')}
+else if(n=='rock'){noise(.6,.5,400);tone(90,.4,'sawtooth',.12,40)}
+else if(n=='hurt'){noise(.3,.5,900);tone(300,.4,'sawtooth',.2,70)}
+else if(n=='start'){tone(330,.12,'triangle',.15);tone(495,.2,'triangle',.15,null,.1)}
+else if(n=='win')[523,659,784,1047,1319].forEach((f,i)=>tone(f,.4,'triangle',.18,null,i*.1));
+else if(n=='lose'){noise(.9,.6,300);tone(220,.9,'sawtooth',.2,40)}}
+//> The music: a slow minor-key pluck pattern that speeds up as the rubble gets closer. The rumble also grows.
+function audioTick(dt){if(!AC)return;const near=state=='play'?clamp(1-(rubbleY-P.y)/500,0,1):0;
+rumGain.gain.setTargetAtTime(state=='play'?.08+near*.4:.03,AC.currentTime,.2);
+musT-=dt;if(musT>0||state=='over')return;musT=.34-near*.12;step++;
+const n=[220,261.6,293.7,329.6,392,440,523.3][(step*3+(step>>3))%7];tone(n,.5,'triangle',state=='play'?.07:.04);
+if(step%8==0)tone(n/4,1.6,'sine',.14);if(step%4==2)tone(n*2,.3,'sine',.03)}
+
+//> Sparks: glowing streaks that fly out of coins, hits and breaking stone. They add light instead of covering it.
+const sparks=[],pops=[];
+function spark(x,y,n,col,sp){for(let i=0;i<n&&sparks.length<160;i++){const a=rnd(0,6.28),s=rnd(.3,1)*(sp||200);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,l:rnd(.3,.7),m:.7,c:col})}}
+function drawSparks(dt){ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineWidth=2.5;
+for(let i=sparks.length-1;i>=0;i--){const q=sparks[i];q.l-=dt;if(q.l<=0){sparks.splice(i,1);continue}q.vy+=300*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
+ctx.globalAlpha=q.l/q.m;ctx.strokeStyle=q.c;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x-q.vx*.04,q.y-q.vy*.04);ctx.stroke()}
+ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+function pop(x,y,s,col){if(pops.length<12)pops.push({x,y,s,col,l:.9})}
+function drawPops(dt){for(let i=pops.length-1;i>=0;i--){const q=pops[i];q.l-=dt;if(q.l<=0){pops.splice(i,1);continue}q.y-=60*dt;ctx.globalAlpha=Math.min(1,q.l*2);txt(q.s,q.x,q.y,20,q.col)}ctx.globalAlpha=1}
+
+//> Light. Glows are drawn with "lighter" blending, so the knight's lantern, the rubble heat and bat eyes really shine.
+function drawLight(){const xs=W/2/Z+30;ctx.globalCompositeOperation='lighter';
+let g=ctx.createRadialGradient(P.x,P.y-24,4,P.x,P.y-24,180);g.addColorStop(0,'rgba(255,190,110,.35)');g.addColorStop(1,'rgba(255,120,60,0)');ctx.fillStyle=g;ctx.fillRect(P.x-180,P.y-204,360,360);
+g=ctx.createLinearGradient(0,rubbleY-260,0,rubbleY);g.addColorStop(0,'rgba(255,90,30,0)');g.addColorStop(1,'rgba(255,100,30,.4)');ctx.fillStyle=g;ctx.fillRect(-xs,rubbleY-260,xs*2,260);
+for(const b of bats){const y=batY(b);g=ctx.createRadialGradient(b.x,y,2,b.x,y,40);g.addColorStop(0,'rgba(255,60,90,.4)');g.addColorStop(1,'rgba(255,60,90,0)');ctx.fillStyle=g;ctx.fillRect(b.x-40,y-40,80,80)}
+for(const c of coins)if(!c.got&&Math.abs(c.y-camY)<H*.7){g=ctx.createRadialGradient(c.x,c.y,2,c.x,c.y,34);g.addColorStop(0,'rgba(255,200,70,.3)');g.addColorStop(1,'rgba(255,200,70,0)');ctx.fillStyle=g;ctx.fillRect(c.x-34,c.y-34,68,68)}
+ctx.globalCompositeOperation='source-over'}
+
+//> The main loop. It runs about 60 times a second and redraws everything. Every game has one.
+let last=performance.now(),T=0;
+function frame(now){requestAnimationFrame(frame);try{
+const dt=Math.min((now-last)/1000,.05);last=now;T+=dt;
+ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+for(const s of stars){ctx.globalAlpha=(.4+Math.sin(T*2+s.p)*.4)*(1-s.y*1.6);ctx.fillStyle='#fff';ctx.fillRect(s.x*W,s.y*H,s.r,s.r)}ctx.globalAlpha=1;
+drawSun(T);
+for(const c of clouds){c.x+=c.s*dt/W;if(c.x>1.3)c.x=-.3;ctx.fillStyle='rgba(255,150,130,'+c.a+')';
+ctx.beginPath();ctx.ellipse(c.x*W,c.y*H,c.w,c.w*.1,0,0,7);ctx.ellipse(c.x*W+c.w*.3,c.y*H-6,c.w*.5,c.w*.08,0,0,7);ctx.fill()}
+hills(.78,40,'#8a3a72',1,T*.01);hills(.86,34,'#4a1d56',4,T*.02);
+const tw=drawTower(T);hills(.95,24,'#1b0d24',8,0);
+drawChunks(T,tw.tw);
+drawGame(dt);
+for(const e of embers){e.y-=e.s*dt/H;e.x+=Math.sin(T+e.p)*.0005;if(e.y<0){e.y=1;e.x=Math.random()}
+ctx.fillStyle='rgba(255,190,100,'+(.4+Math.sin(T*4+e.p)*.3)+')';ctx.beginPath();ctx.arc(e.x*W,e.y*H,e.r,0,7);ctx.fill()}
+const v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.4,W/2,H/2,Math.max(W,H)*.75);
+v.addColorStop(0,'rgba(20,5,30,0)');v.addColorStop(1,'rgba(20,5,30,.55)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);drawHUD();
+}catch(e){console.error(e)}}
+resize();requestAnimationFrame(frame);
+window.rage={get started(){return state!='title'},get over(){return state=='over'},get score(){return score}};
+</script>
+</body>
+</html>

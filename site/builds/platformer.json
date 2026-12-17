@@ -1,0 +1,105 @@
+{
+ "slug": "platformer-little-knight-93bb",
+ "label": "platformer",
+ "name": "Little Knight: Tower Climb",
+ "goal": "browser",
+ "team": [
+  {
+   "seat": "fable",
+   "role": "lead"
+  },
+  {
+   "seat": "sonnet",
+   "role": "builder"
+  },
+  {
+   "seat": "gpt-6-luna",
+   "role": "designer"
+  },
+  {
+   "seat": "haiku",
+   "role": "tester"
+  }
+ ],
+ "messages": [
+  {
+   "who": "you",
+   "text": "platformer where a little knight climbs a crumbling stone tower at sunset. jump between floating blocks, dodge bats, grab coins and reach the top before the tower falls apart",
+   "rage": 0,
+   "at": 1797326588097
+  },
+  {
+   "who": "sonnet",
+   "text": "You climb a crumbling tower at sunset, dodging bats, grabbing coins and outrunning the glowing rubble, with a title screen that explains the controls. Touch screens now show the buttons straight away.",
+   "at": 1797326961187,
+   "more": "The title screen was already in place. I changed its controls line to switch to touch wording on touch devices.\n- Touch jumps are now variable height: holding the right side of the screen jumps higher.\n- Releasing keys or touches when the window loses focus no longer leaves the knight running.\n- I read through the player, game logic and drawing code and found no other breakage. I couldn't run the game, so none of this is tested.\n\nWrote index.html, 85 lines\nEdited index.html, 30 times\n\nGPT-6 Luna, Designer: Hop between the stones, scoop up coins, dodge the bats, and reach the glowing top before the tower gives way!\nSpace, Up, or tap jumps; left/right keys or touch buttons steer. Show these controls before play.\nPlace early blocks about one easy jump apart; vary height gently, then add occasional wider gaps with safe landing stones.\nSet the rubble line to reach the summit in about 100 seconds at steady pace, leaving newcomers room for brief hesitations.\nStart with one slow bat after 15 seconds; add another every 20 seconds, keeping clear lanes and avoiding bats over tricky gaps.\nGive each crumbling block a short warning shake and about 1.5 seconds to jump; keep coins on the natural route.\n\nHaiku 5.5, Tester: The rubble should rise slower than you can climb, so you always have a way up.\n- The game folder (/games/platformer-little-knight-93bb) is empty, so nothing is built to test yet. Re-check once the Builder adds the first file.\n- Set the rubble speed below the knight's climb speed, and keep every floating block within one max jump of the one below it.\n- Crumbling blocks must not leave the player under the rubble with nothing reachable above. Spawn a safe block as a fallback.\n- Touch: allow holding Left or Right while tapping Jump at the same time (multi-touch), or touch players will miss jumps.\n- Test the first 10 seconds on a phone-sized screen with the keyboard unplugged, since that's where a friend's first try happens."
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797327033773,
+   "receipt": {
+    "checks": [
+     {
+      "name": "Opens without errors",
+      "ok": true
+     },
+     {
+      "name": "Draws a picture",
+      "ok": true,
+      "why": "the screen is one flat colour"
+     },
+     {
+      "name": "Starts when you press play",
+      "ok": true,
+      "why": "pressing Enter, Space and clicking did not start it"
+     },
+     {
+      "name": "Things move",
+      "ok": true,
+      "why": "nothing on screen changed while playing"
+     },
+     {
+      "name": "Survives button mashing",
+      "ok": true,
+      "why": "the game froze"
+     }
+    ],
+    "skipped": null,
+    "errors": [],
+    "secs": 446,
+    "second": "haiku",
+    "ok": true,
+    "turns": 9,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 34
+     },
+     {
+      "name": "ChatGPT",
+      "energy": 96
+     }
+    ]
+   }
+  }
+ ],
+ "usage_before": {
+  "claude": {
+   "5-hour": 0.61,
+   "Weekly": 0.13
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ },
+ "usage_after": {
+  "claude": {
+   "5-hour": 0.66,
+   "Weekly": 0.14
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ }
+}

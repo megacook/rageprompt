@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>Rage Prompt logo options</title>
+<style>
+body{margin:0;background:#101113;color:#ecedf0;font:14px/1.45 Geist,system-ui,sans-serif;padding:26px}main{max-width:1080px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px}
+article{background:#18191c;border-radius:16px;overflow:hidden}.top{display:flex;align-items:center;justify-content:space-between;padding:22px 24px 18px}.top>svg{width:112px;height:112px}.sizes{display:grid;gap:12px;justify-items:start}.lock{display:flex;align-items:center;gap:9px;font-weight:600;font-size:17px;letter-spacing:-.01em}.row{display:flex;align-items:center;gap:13px}.inv{background:#f3f3f1;border-radius:8px;padding:6px 9px;display:flex;gap:9px;align-items:center}
+canvas{display:block;width:100%;image-rendering:pixelated}.cap{padding:12px 24px 18px}b{font-weight:600}p{margin:1px 0 0;color:#9a9da6;font-size:13px}
+</style><main></main><script>
+const PK='#f2b5c7',mir=d=>`<g transform="matrix(-1 0 0 1 64 0)">${d}</g>`,both=d=>d+mir(d),P=(d,x='')=>`<path fill-rule="evenodd" d="${d}" ${x}/>`;
+const HOOD='M32 2C45 12 58 26 58 45C58 52 56 58 52 62C46 57.500 39 55.500 32 55.500C25 55.500 18 57.500 12 62C8 58 6 52 6 45C6 26 19 12 32 2ZM32 19C22 25.500 16 33 16 41C16 47.500 22 50 32 50C42 50 48 47.500 48 41C48 33 42 25.500 32 19Z';
+const O=[
+['Hood','The traveller, face on. Calm, sharp, easy to read tiny.',P(HOOD)+both(P('M19.500 34.500L30 40.500C29.500 44.500 27.500 46 25 45.500C21.500 44.500 19.500 40 19.500 34.500Z')),
+ {h:['......M','.....MM','....MMM','...MMMM','..MMMMM','..MMMKK','.MMMKKK','.MMKKKK','.MMWKKK','.MMKWKK','.MMKKKK','.MMMKKK','..MMMMM']}],
+['Rage prompt','Same hood, but the eyes are code prompts. Also the classic anime furious face.',P(HOOD)+both('<path d="M21 33.500L28.500 39L21 44.500" fill="none" stroke="currentColor" stroke-width="4.200" stroke-linejoin="miter"/>'),
+ {h:['......M','.....MM','....MMM','...MMMM','..MMMMM','..MMMKK','.MMMKKK','.MMWKKK','.MMKWKK','.MMWKKK','.MMKKKK','.MMMKKK','..MMMMM']}],
+['Angry prompt','A chat bubble with furious eyes. Says exactly what the product is.',P('M17 5H47C56 5 61 10 61 19V37C61 46 56 51 47 51H31L15 62V51C7 50 3 45 3 37V19C3 10 8 5 17 5ZM13 19C13 29 17 36.500 22.500 36.500C26.500 36.500 29 33.500 29 28.500ZM51 19L35 28.500C35 33.500 37.500 36.500 41.500 36.500C47 36.500 51 29 51 19Z'),
+ {f:['..MMMMMMMMM..','.MMMMMMMMMMM.','MMMMMMMMMMMMM','MMKMMMMMMMKMM','MMKKKMMMKKKMM','MMKWKMMMKWKMM','MMMKKMMMKKMMM','MMMMMMMMMMMMM','.MMMMMMMMMMM.','..MMMMMMMMM..','..MM.........','..M..........']}],
+['Oni','Demon mask. The most rage, the most anime.',P('M9 2C9 11 14 16 21 17.500C28 15.500 36 15.500 43 17.500C50 16 55 11 55 2C62 13 62 24 56 31C58 45 47 57 32 62C17 57 6 45 8 31C2 24 2 13 9 2ZM15 29C15 37 20 42 28 41.500L30 37.500ZM49 29L34 37.500L36 41.500C44 42 49 37 49 29ZM19 47L23.500 54L26.500 49.500H37.500L40.500 54L45 47C36 45.500 28 45.500 19 47Z'),
+ {h:['M......','MM.....','MM..MMM','.MMMMMM','.MMMMMM','.MKMMMM','.MKKKMM','.MMKWMM','.MMMMMM','.MKKKKK','.MMWKKK','..MMMMM','...MMMM']}],
+['Kitsune','Fox spirit mask. Sleek and clever rather than scary.',P('M6 3C15 7 22 12 26 18.500C30 17.500 34 17.500 38 18.500C42 12 49 7 58 3C62 17 61 29 55 38C50 47 42 55 32 62C22 55 14 47 9 38C3 29 2 17 6 3ZM14 29C16 37 21 41 28.500 41C27 35 21.500 30.500 14 29ZM50 29C42.500 30.500 37 35 35.500 41C43 41 48 37 50 29ZM28.500 50L32 54L35.500 50C33 49 31 49 28.500 50Z'),
+ {h:['MM.....','MMM....','MKMM...','MMMMMMM','MMMMMMM','MMMMMMM','MKKMMMM','MMKWKMM','.MMMMMM','.MMMMMM','..MMMMM','...MMMK','....MMM']}],
+['Flame spirit','Rage itself, with a face. The simplest shape of the six.',P('M35 1C37 13 43 17 49 24C51 21 52 18 52 14C58 21 60 30 60 38C60 53 48 63 32 63C16 63 4 53 4 38C4 28 9 21 15 14C16 19 18 22 21 24C22 14 27 6 35 1ZM15 34C15 43 19 48 24.500 48C28 48 30 45.500 30 42ZM49 34L34 42C34 45.500 36 48 39.500 48C45 48 49 43 49 34Z'),
+ {f:['......M......','......MM.....','.....MMM.....','.....MMMM..M.','.M..MMMMM.MM.','.MM.MMMMMMMM.','.MMMMMMMMMMMM','MMMMMMMMMMMMM','MKMMMMMMMMMKM','MKKKMMMMMKKKM','MMKWMMMMMWKMM','MMMMMMMMMMMMM','.MMMMMMMMMMM.','..MMMMMMMMM..'],flame:1}]];
+const C={M:'#eda9bd',L:'#ffd5df',D:'#a8647f',K:'#0c0c10',W:'#fff3ee'},main=document.querySelector('main'),svg=(s,x)=>`<svg viewBox="0 0 64 64" width="${s}" height="${s}" fill="currentColor" style="color:${x}">`;
+const runs=O.map(([n,t,g,a],i)=>{const e=document.createElement('article'),S=(s,c=PK)=>svg(s,c)+g+'</svg>';e.innerHTML=`<div class="top">${S(112)}<div class="sizes"><div class="lock">${S(26)}Rage Prompt</div><div class="row">${S(32)}${S(22)}${S(16)}</div><div class="inv">${S(30,'#141518')}${S(16,'#141518')}</div></div></div><canvas width="78" height="38"></canvas><div class="cap"><b>${i+1}. ${n}</b><p>${t}</p></div>`;main.append(e);
+ const map=a.f||a.h.map(r=>r+[...r].slice(0,6).reverse().join('')),x=e.querySelector('canvas').getContext('2d'),at=(r,c)=>map[r]?.[c]??'.',px=(X,Y,w,h,c)=>{x.fillStyle=c;x.fillRect(X,Y,w,h)},H=map.length,W=map[0].length;
+ return T=>{const f=Math.floor(T*7+i)%4,bob=f%2,X=26,G=33,Y=G-9-H+bob;
+  px(0,0,78,38,'#17181c');for(let r=-5;r<6;r++){const w=Math.floor(Math.sqrt(30-r*r));px(65-w,9+r,w*2+1,1,'#9a9fac')}px(63,7,3,2,'#7d828f');px(67,11,2,1,'#7d828f');for(let k=0;k<14;k++)px(k*37%78,k*19%20,1,1,(k+Math.floor(T*2))%5?'#4a4e59':'#9a9fac');
+  for(let k=0;k<78;k++){const m=k+T*4,h=8+5*Math.sin(m*.06)+3*Math.sin(m*.17);px(k,Math.round(29-h),1,20,'#1e2025')}
+  const lx=X+W+3,ly=G-8+(f>1?1:0);for(let r=-22;r<22;r++)for(let q=-22;q<22;q++){const d=Math.hypot(r,q)/22,v=(1-d)**2*1.25;if(d<1&&v*16>[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5][(r&3)*4+(q&3)]+1){x.fillStyle=`rgba(242,176,120,${(.06+v*.16).toFixed(2)})`;x.fillRect(lx+q,ly+r,1,1)}}
+  px(0,G,78,8,'#0d0e10');for(let k=0;k<78;k++){const w=k+Math.floor(T*14);px(k,G,1,1,w%5?'#3a3d46':'#555965');if(w%9===0)px(k,G-2,1,2,'#33363e')}
+  const bx=X+Math.round(W/2)-4,B='#676c80',BL='#b4bacb',BD='#42465a',legs=[[1,5],[2,4],[5,1],[4,2]][f],by=G-9+bob;
+  px(bx+legs[0],G-3,2,3,'#33364a');px(bx+legs[0],G-1,3,1,'#33364a');px(bx+legs[1]+1,G-3,2,f%2?2:3,'#4a4e62');px(bx+legs[1]+1,G-(f%2?2:1),3,1,'#4a4e62');
+  px(bx+1,by-1,7,3,B);px(bx,by+1,8,3,B);px(bx-1,by+4,9,2,B);px(bx-2-(f>1),by+5,4,1+(f>1?0:1),BD);px(bx,by+1,1,4,BD);px(bx+7,by,1,6,BL);px(bx+3,by+1,1,4,BD);
+  px(bx+6,by+2,lx-bx-6,1,BL);px(lx,ly-1,2,1,'#b4bacb');px(lx-1,ly,4,4,'#d98f5c');px(lx,ly,2,3,'#ffe6b8');
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){let k=at(r,c);if(k==='.')continue;if(k==='M'){if(at(r,c+1)==='.'||(at(r-1,c)==='.'&&c>W*.45))k='L';else if(at(r,c-1)==='.'||(at(r+1,c)==='.'&&r>H*.6)||at(r,c-2)==='.'&&r>H*.5)k='D'}const sway=a.flame&&r<5?Math.round(Math.sin(T*6+r*.8)*(5-r)*.28):0;if(k==='W'&&Math.floor(T*1.3+i)%5===4&&T*1.3%1<.12)k='K';px(X+c+sway,Y+r,1,1,C[k])}}});
+(function l(t){runs.forEach(r=>r(t/1000));requestAnimationFrame(l)})(0);
+</script>

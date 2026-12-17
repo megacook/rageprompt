@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little Knight: Tower Climb - Cover</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+// Seeded randomness so the cover is identical every time.
+let seed=4242;
+const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rnd=(a,b)=>a+R()*(b-a);
+const gold='#ffd34d',ink='rgba(20,5,30,.92)';
+
+function draw(){
+seed=4242;
+const D=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
+cv.width=Math.round(W*D);cv.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);
+const wide=W>H,M=Math.min(W,H),U=M/1000,K=M*.0072;
+// Layout: the knight leaps in front of the sun, the tower looms beside him, the rubble boils below.
+const hx=wide?W*.63:W*.36,sx=hx,sy=wide?H*.46:H*.35,hy=sy+26*K,sr=M*.26;
+const tcx=wide?W*.82:W*.69,tTop=wide?H*.2:H*.15,wT=wide?W*.10:W*.20,wB=wide?W*.19:W*.42;
+const ry=wide?H*.885:H*.645;
+const lin=(x0,y0,x1,y1,...s)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);for(let i=0;i<s.length;i+=2)g.addColorStop(s[i],s[i+1]);return g};
+const rad=(x,y,r0,r1,...s)=>{const g=ctx.createRadialGradient(x,y,r0,x,y,r1);for(let i=0;i<s.length;i+=2)g.addColorStop(s[i],s[i+1]);return g};
+const glow=(x,y,r,c0,c1)=>{ctx.fillStyle=rad(x,y,0,r,0,c0,1,c1);ctx.fillRect(x-r,y-r,r*2,r*2)};
+const add=f=>{ctx.globalCompositeOperation='lighter';f();ctx.globalCompositeOperation='source-over'};
+
+// Sunset sky in the game's own colours, with stars high up.
+ctx.fillStyle=lin(0,0,0,ry,0,'#1e0f3d',.35,'#6b2a6e',.62,'#d4506a',.82,'#ff9a4a',1,'#ffd27a');ctx.fillRect(0,0,W,H);
+for(let i=0;i<150;i++){const x=R()*W,y=R()*ry*.5,r=rnd(1,2.8)*U;ctx.globalAlpha=rnd(.25,.9)*(1-y/ry*1.8);ctx.fillStyle='#fff';ctx.fillRect(x,y,r,r)}
+ctx.globalAlpha=1;
+
+// The sun: wide glow, long rays, burning disc.
+ctx.fillStyle=rad(sx,sy,sr*.4,sr*3.6,0,'rgba(255,220,140,.8)',1,'rgba(255,140,80,0)');ctx.fillRect(0,0,W,H);
+add(()=>{ctx.fillStyle=rad(sx,sy,sr*.8,Math.max(W,H),0,'rgba(255,200,120,.17)',1,'rgba(255,160,90,0)');
+for(let i=0;i<16;i++){const a=i/16*6.283+.2+rnd(-.06,.06),w=rnd(.03,.085),L=Math.max(W,H)*1.3;
+ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(a-w)*L,sy+Math.sin(a-w)*L);ctx.lineTo(sx+Math.cos(a+w)*L,sy+Math.sin(a+w)*L);ctx.fill()}});
+ctx.fillStyle=lin(0,sy-sr,0,sy+sr,0,'#fff8d8',.55,'#ffd27a',1,'#ff9a4a');ctx.beginPath();ctx.arc(sx,sy,sr,0,7);ctx.fill();
+
+// Clouds, some of them drifting across the sun.
+function cloud(x,y,w,c){ctx.fillStyle=c;for(const e of[[0,0,1,.09],[.3,-.035,.5,.07],[-.35,.03,.45,.05]]){ctx.beginPath();ctx.ellipse(x+w*e[0],y+w*e[1],w*e[2],w*e[3],0,0,7);ctx.fill()}}
+for(let i=0;i<10;i++)cloud(R()*W,rnd(.06,.62)*ry,rnd(140,340)*U,'rgba(255,150,130,'+rnd(.2,.42)+')');
+cloud(sx-sr*.55,sy+sr*.52,sr*1.1,'rgba(150,50,105,.5)');cloud(sx+sr*.6,sy+sr*.74,sr*.9,'rgba(120,40,100,.55)');
+
+// Far hills, paler when further away, then warm haze.
+function hills(by,amp,col,s){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
+for(let x=0;x<=W+8;x+=8)ctx.lineTo(x,by-Math.sin(x/U*.0025+s)*amp*U-Math.sin(x/U*.007+s*2)*amp*U*.4);
+ctx.lineTo(W,H);ctx.fill()}
+hills(ry-M*.15,60,'#8a3a72',1);hills(ry-M*.07,48,'#4a1d56',4);
+ctx.fillStyle=lin(0,ry-M*.5,0,ry,0,'rgba(255,140,90,0)',1,'rgba(255,140,90,.3)');ctx.fillRect(0,0,W,H);
+
+// The tower: a giant leaning-back silhouette with broken battlements, lit windows and the summit flag.
+const tH=H-tTop,hw=y=>(wT+(wB-wT)*(y-tTop)/tH)/2,bh=wT*.17;
+const tpath=()=>{ctx.beginPath();ctx.moveTo(tcx-wT/2,tTop);ctx.lineTo(tcx+wT/2,tTop);ctx.lineTo(tcx+wB/2,H);ctx.lineTo(tcx-wB/2,H);ctx.closePath()};
+const pt=tTop-bh*1.2-wT*.45,fl=wT*.5,fh=wT*.2;
+add(()=>glow(tcx,pt,wT*.7,'rgba(255,220,150,.35)','rgba(255,200,120,0)'));
+ctx.fillStyle='#e4ebf7';ctx.fillRect(tcx-wT*.013,pt,wT*.026,wT*.5+bh);
+ctx.fillStyle='#d6392b';ctx.beginPath();ctx.moveTo(tcx,pt);
+for(let i=0;i<=10;i++)ctx.lineTo(tcx+fl*i/10,pt+Math.sin(i*.75)*fh*.14+i*fh*.02);
+for(let i=10;i>=0;i--)ctx.lineTo(tcx+fl*i/10,pt+fh*(1-i*.02)+Math.sin(i*.75)*fh*.14);ctx.fill();
+ctx.fillStyle=lin(0,tTop,0,H,0,'#2b1338',.6,'#1b0d24',1,'#1b0d24');tpath();ctx.fill();
+const cw=wT*1.14,cx0=tcx-cw/2,mw=cw/9;ctx.fillStyle='#24102f';ctx.fillRect(cx0,tTop-bh*.2,cw,bh*.75);
+[1,.5,1,.85,.25].forEach((m,i)=>ctx.fillRect(cx0+i*2*mw,tTop-bh*.2-bh*m,mw*(i==1?.8:1),bh*m+1));
+const yb=tTop+tH*.36;ctx.fillRect(tcx-hw(yb)*1.06,yb,hw(yb)*2.12,wT*.07);
+ctx.save();tpath();ctx.clip();
+ctx.strokeStyle='rgba(255,150,110,.09)';ctx.lineWidth=Math.max(1,U*1.5);ctx.beginPath();
+for(let y=tTop+bh*.6,r=0;y<H;r++){const w=hw(y),rh=w*.17;ctx.moveTo(tcx-w,y);ctx.lineTo(tcx+w,y);
+for(let j=-3+(r&1)*.5;j<3;j++){ctx.moveTo(tcx+j*w*.36,y);ctx.lineTo(tcx+j*w*.36,y+rh)}
+if(R()<.7){ctx.fillStyle='rgba(150,80,130,'+rnd(.06,.2)+')';ctx.fillRect(tcx+(Math.floor(rnd(-3,2))+(r&1)*.5)*w*.36,y,w*.36,rh)}
+y+=rh}
+ctx.stroke();
+// Sunlit left edge, shadowed right side.
+add(()=>{for(let i=1;i<=6;i++){const f=i/6*.22;ctx.fillStyle='rgba(255,140,80,.085)';ctx.beginPath();ctx.moveTo(tcx-wT/2,tTop);ctx.lineTo(tcx-wT/2+wT*f,tTop);ctx.lineTo(tcx-wB/2+wB*f,H);ctx.lineTo(tcx-wB/2,H);ctx.fill()}});
+ctx.fillStyle='rgba(10,3,18,.35)';ctx.beginPath();ctx.moveTo(tcx+wT/2,tTop);ctx.lineTo(tcx+wT*.28,tTop);ctx.lineTo(tcx+wB*.28,H);ctx.lineTo(tcx+wB/2,H);ctx.fill();
+ctx.restore();
+ctx.strokeStyle='rgba(255,205,145,.75)';ctx.lineWidth=2.5*U;ctx.beginPath();ctx.moveTo(tcx-wT/2,tTop);ctx.lineTo(tcx-wB/2,H);ctx.stroke();
+for(let i=0;i<6;i++){const y=tTop+tH*(.1+i*.105),w=hw(y),x=tcx+w*(i%2?-.4:.3),r=w*.11;
+add(()=>glow(x,y+r,r*6,'rgba(255,150,60,.4)','rgba(255,150,60,0)'));
+ctx.fillStyle=lin(0,y-r,0,y+r*2.4,0,'#ffe08a',1,'#ff9a3a');ctx.beginPath();ctx.moveTo(x-r,y+r*2.4);ctx.lineTo(x-r,y);ctx.arc(x,y,r,Math.PI,0);ctx.lineTo(x+r,y+r*2.4);ctx.fill();
+ctx.fillStyle='#1b0d24';ctx.fillRect(x-r*.12,y-r,r*.24,r*3.4)}
+// A glowing crack splitting the wall, and chunks tumbling off.
+{let x=tcx+wT*.22,y=tTop;const p=[[x,y]];for(let i=0;i<9;i++){x+=rnd(-.12,.1)*wT;y+=rnd(.03,.065)*tH;p.push([x,y])}
+const path=()=>{ctx.beginPath();p.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]))};ctx.lineJoin='round';
+path();ctx.strokeStyle='#0b0412';ctx.lineWidth=wT*.04;ctx.stroke();
+add(()=>{path();ctx.strokeStyle='rgba(255,140,60,.85)';ctx.lineWidth=wT*.012;ctx.stroke()})}
+function chunk(x,y,z,a){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#1b0d24';ctx.fillRect(-z/2,-z/2,z,z*.7);ctx.fillStyle='rgba(255,170,110,.8)';ctx.fillRect(-z/2,-z/2,z*.14,z*.7);ctx.restore()}
+for(let i=0;i<16;i++){const y=rnd(tTop,ry),s=i%2?1:-1;chunk(tcx+s*hw(y)*rnd(1.03,1.5),y,rnd(.035,.09)*wT,R()*6)}
+
+// A floating stone block shaped like the game's. Cracked ones glow red.
+function plat(cx,ty,w,h,s,cr,a,rot){ctx.save();ctx.globalAlpha=a;ctx.translate(cx,ty);ctx.rotate(rot||0);ctx.scale(s,s);const x=-w/2;
+ctx.fillStyle=lin(0,0,0,h,0,cr?'#a0707a':'#9a7a92',1,cr?'#5a3040':'#4a3358');
+ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+w,0);ctx.lineTo(x+w-6,h);ctx.lineTo(x+w*.7,h+6);ctx.lineTo(x+w*.4,h);ctx.lineTo(x+6,h+4);ctx.closePath();ctx.fill();
+if(cr){ctx.fillStyle='rgba(255,90,60,.3)';ctx.fill()}
+ctx.fillStyle=lin(0,h*.3,0,h+6,0,'rgba(20,5,30,0)',1,'rgba(20,5,30,.5)');ctx.fill();
+ctx.strokeStyle='rgba(255,130,60,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+w-6,h);ctx.lineTo(x+w*.7,h+6);ctx.lineTo(x+w*.4,h);ctx.lineTo(x+6,h+4);ctx.stroke();
+ctx.fillStyle='#ffc58a';ctx.fillRect(x,0,w,2.4);ctx.fillStyle='rgba(255,244,210,.9)';ctx.fillRect(x,0,w,.9);
+ctx.strokeStyle='rgba(20,5,30,.4)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+w*.33,2.4);ctx.lineTo(x+w*.33,h);ctx.moveTo(x+w*.66,2.4);ctx.lineTo(x+w*.66,h);ctx.stroke();
+if(cr){ctx.strokeStyle='rgba(20,5,30,.8)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+w*.5,0);ctx.lineTo(x+w*.45,6);ctx.lineTo(x+w*.55,10);ctx.lineTo(x+w*.5,h);
+ctx.moveTo(x+w*.2,0);ctx.lineTo(x+w*.24,7);ctx.lineTo(x+w*.17,h);ctx.moveTo(x+w*.8,0);ctx.lineTo(x+w*.77,8);ctx.lineTo(x+w*.83,h);ctx.stroke()}
+ctx.restore()}
+function coin(x,y,s){add(()=>glow(x,y,36*s,'rgba(255,200,70,.6)','rgba(255,200,70,0)'));
+ctx.save();ctx.translate(x,y);ctx.scale(s*.82,s);ctx.fillStyle=gold;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill();
+ctx.fillStyle='#fff0a0';ctx.beginPath();ctx.arc(-2,-2,4,0,7);ctx.fill();ctx.strokeStyle='#c98a1a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.stroke();ctx.restore()}
+
+// The way up: blocks and coins shrinking toward the summit.
+const y1=hy-22*K,yS=tTop+bh*1.2,y3=y1+(yS-y1)*.85,y2=y1+(yS-y1)*.5;
+plat(tcx-hw(y3)*.25,y3,56,16,K*.26,false,.85);coin(tcx-hw(y3)*.25,y3-17*K*.26,K*.26);
+plat(tcx+hw(y2)*.3,y2,56,16,K*.42,false,.92);coin(tcx+hw(y2)*.3,y2-17*K*.42,K*.42);
+plat(hx+46*K,y1,56,16,K*.7,false,1);coin(hx+46*K,y1-18*K*.7,K*.7);
+coin(hx+33*K,hy-17*K,K*.85);
+
+// The cracked block he just kicked off, breaking apart under him.
+const bx=hx-14*K,by=hy+9*K;
+for(let i=0;i<14;i++){const z=rnd(2.5,6)*K,s=i%2?1:-1;ctx.save();ctx.translate(bx+s*rnd(22,44)*K,by+rnd(-4,24)*K);ctx.rotate(R()*6);
+ctx.fillStyle=i%3?'#5a3040':'#7a4a58';ctx.fillRect(-z/2,-z/2,z,z*.7);ctx.fillStyle='#ffb27a';ctx.fillRect(-z/2,-z/2,z,z*.14);ctx.restore()}
+add(()=>glow(bx,by+8*K,46*K,'rgba(255,90,50,.35)','rgba(255,90,50,0)'));
+plat(bx,by,58,16,K,true,1,.07);
+for(let i=0;i<18;i++){const t=R();ctx.globalAlpha=.55*(1-t*.6);ctx.fillStyle='#e8b38a';ctx.beginPath();
+ctx.arc(bx+(8+t*14+rnd(-10,10))*K,by-(t*9+rnd(0,4))*K,rnd(1.4,4)*K*(1-t*.4),0,7);ctx.fill()}
+ctx.globalAlpha=1;
+add(()=>{ctx.lineCap='round';for(let i=0;i<7;i++){const x=hx+rnd(-13,7)*K,y=hy+rnd(-6,4)*K;ctx.strokeStyle='rgba(255,225,175,.22)';ctx.lineWidth=rnd(.5,1.4)*K;
+ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-rnd(2,5)*K,y+rnd(10,20)*K);ctx.stroke()}
+glow(hx,hy-24*K,75*K,'rgba(255,190,110,.32)','rgba(255,120,60,0)')});
+
+// The knight, backlit by the sun and lit from below by the burning rubble.
+function knight(x,y,k){ctx.save();ctx.translate(x,y);ctx.rotate(-.12);ctx.scale(k,k);ctx.lineJoin=ctx.lineCap='round';
+const so=w=>{ctx.lineWidth=w||2.4;ctx.strokeStyle=ink;ctx.stroke();ctx.fill()};
+const steel=lin(-12,0,12,0,0,'#8a96b8',.42,'#e6ecf8',1,'#4f5480');
+const under=(a,b)=>lin(0,a,0,b,0,'rgba(255,120,50,0)',1,'rgba(255,120,50,.55)');
+const body=()=>{ctx.beginPath();ctx.roundRect(-11,-26,22,20,5)},head=()=>{ctx.beginPath();ctx.arc(0,-31,10,0,7)};
+const limb=(x0,y0,x1,y1)=>{ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineWidth=7;ctx.strokeStyle=ink;ctx.stroke();ctx.lineWidth=4.4;ctx.strokeStyle='#9aa5c6';ctx.stroke();
+ctx.fillStyle='#d3dbee';ctx.beginPath();ctx.arc(x1,y1,3.2,0,7);so(1.8)};
+const boot=(bx,by,a)=>{ctx.save();ctx.translate(bx,by);ctx.rotate(a);ctx.fillStyle='#4a2a3a';ctx.beginPath();ctx.roundRect(-4.6,-3,9.2,10.5,2.2);so();ctx.fillStyle='#ff9d5a';ctx.fillRect(-3.8,5.8,7.6,1.3);ctx.restore()};
+// Halo of sunlight wrapping round him.
+ctx.save();ctx.shadowColor='rgba(255,225,150,.95)';ctx.shadowBlur=M*.05*D;ctx.fillStyle='#ffe2a8';body();ctx.fill();head();ctx.fill();ctx.restore();
+limb(-8,-21,-15.5,-13);
+// Plume streaming back.
+ctx.fillStyle=lin(-30,0,0,0,0,'#ff7a52',1,'#c0281f');ctx.beginPath();ctx.moveTo(-1,-41);ctx.quadraticCurveTo(-13,-58,-31,-46);ctx.quadraticCurveTo(-21,-46,-18.5,-39.5);
+ctx.quadraticCurveTo(-24,-38,-28,-31);ctx.quadraticCurveTo(-14,-33,-5,-39);ctx.closePath();so();
+ctx.strokeStyle='rgba(255,200,150,.7)';ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(-4,-44);ctx.quadraticCurveTo(-14,-53,-26,-46.5);ctx.stroke();
+boot(-7,-6,.75);boot(6.5,-8,-.45);
+// Armour and red belt.
+ctx.fillStyle=steel;body();so();ctx.fillStyle=lin(0,-26,0,-6,0,'rgba(40,20,70,.05)',1,'rgba(40,20,70,.4)');ctx.fill();ctx.fillStyle=under(-15,-6);ctx.fill();
+ctx.fillStyle='#c0392b';ctx.fillRect(-11,-12.5,22,4);ctx.fillStyle=ink;ctx.fillRect(-11,-13,22,.7);ctx.fillRect(-11,-8.7,22,.7);
+ctx.fillStyle=gold;ctx.fillRect(1.5,-13.3,4.6,5.5);ctx.fillStyle='#c98a1a';ctx.fillRect(2.9,-11.9,1.8,2.7);
+// Helmet with the glowing visor.
+ctx.fillStyle=steel;head();so();ctx.fillStyle=under(-29,-21);ctx.fill();
+ctx.fillStyle='#22122e';ctx.beginPath();ctx.roundRect(-1,-35.6,11.6,7.2,2);ctx.fill();
+ctx.save();ctx.shadowColor='#ffb347';ctx.shadowBlur=M*.025*D;ctx.fillStyle='#ffc56a';ctx.fillRect(1,-34,9.4,4);ctx.fillStyle='#fff6d8';ctx.fillRect(1,-33.5,9.4,1.3);ctx.restore();
+ctx.fillStyle='#d3dbee';ctx.beginPath();ctx.arc(-1.5,-41,2,0,7);so(1.6);
+// Rim light along his back.
+ctx.strokeStyle='rgba(255,238,185,.95)';ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(0,-31,8.5,2.6,4.6);ctx.stroke();ctx.beginPath();ctx.moveTo(-9.5,-10);ctx.lineTo(-9.5,-21);ctx.stroke();
+// Sword thrust at the summit.
+ctx.save();ctx.translate(15,-27);ctx.rotate(.5);
+ctx.fillStyle=lin(-2,0,2,0,0,'#fffbe6',.5,'#ffe9a8',1,'#e0a85a');ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(-2,-30);ctx.lineTo(0,-36);ctx.lineTo(2,-30);ctx.lineTo(2,-3);ctx.closePath();so();
+ctx.fillStyle=gold;ctx.beginPath();ctx.roundRect(-5.5,-4.8,11,3,1);so();
+ctx.fillStyle='#4a2a3a';ctx.beginPath();ctx.roundRect(-1.3,-2,2.6,6,1);so(1.6);
+ctx.fillStyle=gold;ctx.beginPath();ctx.arc(0,4.8,1.8,0,7);so(1.4);
+add(()=>{glow(0,-34,15,'rgba(255,244,200,.95)','rgba(255,200,120,0)');ctx.strokeStyle='rgba(255,247,215,.9)';ctx.lineWidth=.6;
+ctx.beginPath();ctx.moveTo(-17,-34);ctx.lineTo(17,-34);ctx.moveTo(0,-48);ctx.lineTo(0,-20);ctx.stroke()});
+ctx.restore();
+limb(8,-20,15,-27);
+ctx.restore()}
+knight(hx,hy,K);
+
+// The rubble climbing up from below: heat, smoke, flying rock, a jagged burning crest.
+const sc=K*.6;
+add(()=>{ctx.fillStyle=lin(0,ry-M*.36,0,ry,0,'rgba(255,90,30,0)',1,'rgba(255,100,30,.5)');ctx.fillRect(0,ry-M*.36,W,M*.36)});
+for(let i=0;i<28;i++){const x=R()*W,r=rnd(20,60)*U;ctx.fillStyle='rgba(45,16,44,'+rnd(.22,.45)+')';ctx.beginPath();ctx.arc(x,ry-rnd(-.2,.8)*r,r,0,7);ctx.fill()}
+for(let i=0;i<18;i++){const z=rnd(8,24)*U,x=R()*W,y=ry-rnd(10,150)*U;ctx.save();ctx.translate(x,y);ctx.rotate(R()*6);ctx.fillStyle='#1b0d24';ctx.fillRect(-z/2,-z/2,z,z*.75);ctx.restore();
+add(()=>glow(x,y+z*.5,z*1.2,'rgba(255,120,50,.35)','rgba(255,120,50,0)'))}
+ctx.fillStyle=lin(0,ry-14*sc,0,ry+M*.3,0,'#ffc070',.06,'#ff7a2a',.2,'#4a1a2e',.6,'#12061a',1,'#0d0414');ctx.beginPath();ctx.moveTo(0,H);
+for(let i=0,x=0;x<=W+20*sc;i++,x+=20*sc)ctx.lineTo(x,ry+Math.sin(i*1.4)*6*sc-Math.abs(Math.sin(i*7.3))*14*sc);
+ctx.lineTo(W,H);ctx.fill();
+ctx.fillStyle='#1b0d24';for(let i=0,x=-10*sc;x<W;i++,x+=46*sc){const h=(8+Math.abs(Math.sin(i*3.1))*18)*sc;ctx.beginPath();ctx.moveTo(x,ry+22*sc);ctx.lineTo(x+10*sc,ry+22*sc-h);ctx.lineTo(x+30*sc,ry+22*sc);ctx.fill()}
+add(()=>{ctx.lineJoin='round';for(let i=0;i<12;i++){let x=R()*W,y=ry+rnd(16,30)*sc;ctx.strokeStyle='rgba(255,120,40,'+rnd(.25,.55)+')';ctx.lineWidth=rnd(1.5,3)*U;ctx.beginPath();ctx.moveTo(x,y);
+for(let j=0;j<4;j++){x+=rnd(-22,22)*U;y+=rnd(8,22)*U;ctx.lineTo(x,y)}ctx.stroke()}});
+
+// Bats with red eyes sweeping in.
+function bat(x,y,s,f){add(()=>glow(x,y,46*s,'rgba(255,60,90,.4)','rgba(255,60,90,0)'));
+ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.rotate(f*.14);ctx.fillStyle='#2a1238';ctx.strokeStyle='rgba(255,120,160,.65)';ctx.lineWidth=1.5;
+for(const d of[-1,1]){ctx.beginPath();ctx.moveTo(d*4,-3);ctx.quadraticCurveTo(d*20,-18*f-8,d*32,-4*f+2);ctx.quadraticCurveTo(d*22,2,d*17,7);ctx.quadraticCurveTo(d*10,2,d*4,6);ctx.fill();ctx.stroke()}
+ctx.beginPath();ctx.ellipse(0,0,7,9,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-6,-6);ctx.lineTo(-5,-15);ctx.lineTo(-1,-8);ctx.moveTo(6,-6);ctx.lineTo(5,-15);ctx.lineTo(1,-8);ctx.fill();
+ctx.fillStyle='#ff4a5a';ctx.shadowColor='#ff4a5a';ctx.shadowBlur=8*s*D;ctx.beginPath();ctx.arc(-3,-2,2,0,7);ctx.arc(3,-2,2,0,7);ctx.fill();ctx.restore()}
+const bats=wide?[[.5,.15,.6,.8],[.945,.52,.4,-.5],[.08,.2,.3,.4],[.36,.8,.26,.1]]:[[.17,.12,.5,.8],[.89,.5,.28,-.5],[.1,.56,.22,.3]];
+for(const b of bats)bat(W*b[0],H*b[1],K*b[2],b[3]);
+
+// Sparks from the breaking block, embers rising off the rubble, soft foreground glints.
+add(()=>{ctx.lineCap='round';
+for(let i=0;i<24;i++){const a=rnd(0,6.28),d=rnd(8,40)*K,l=rnd(2,6)*K,x=bx+Math.cos(a)*d,y=by+8*K+Math.sin(a)*d*.6;
+ctx.globalAlpha=rnd(.4,1);ctx.strokeStyle=i%2?'#ffb070':'#ffe27a';ctx.lineWidth=rnd(1.5,3.2)*U;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l*.7+l*.3);ctx.stroke()}
+for(let i=0;i<130;i++){const x=R()*W,y=ry+M*.08-Math.pow(R(),1.6)*ry,r=rnd(1.2,3.4)*U;ctx.globalAlpha=rnd(.25,.85);ctx.fillStyle='rgb(255,190,100)';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ctx.globalAlpha=1;
+for(let i=0;i<10;i++)glow(R()*W,ry-rnd(-.05,.45)*M,rnd(12,30)*U,'rgba(255,170,90,.26)','rgba(255,170,90,0)')});
+
+// Vignette to pull the eye to the knight.
+ctx.fillStyle=rad(W/2,H*.48,M*.45,Math.max(W,H)*.78,0,'rgba(20,5,30,0)',1,'rgba(20,5,30,.62)');ctx.fillRect(0,0,W,H);
+
+// The title, in the game's chunky outlined lettering, given weight and depth.
+const face='"Trebuchet MS",Verdana,system-ui,Helvetica,Arial,sans-serif';
+ctx.font='800 100px '+face;
+const wk=ctx.measureText('KNIGHT').width,wt=ctx.measureText('TOWER CLIMB').width;
+const sz=Math.min((wide?W*.36:W*.74)*100/wk,wide?H*.2:H*.135),tw=wk*sz/100,ss=sz*wk/wt,ls=sz*.34;
+const cx=wide?W*.245:W*.5,tot=ls*.72+sz*1.03+ss*.72;
+const y0=wide?H*.5-tot/2:H*.69,yL=y0+ls*.72,yK=yL+sz*.88,yT=yK+sz*.15+ss*.72;
+glow(cx,y0+tot/2,tw*.95,'rgba(20,5,35,.5)','rgba(20,5,35,0)');
+function word(s,x,y,size,fill){ctx.font='800 '+size+'px '+face;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineJoin='round';const d=size*.07;
+ctx.lineWidth=size*.16;ctx.strokeStyle='#1a0720';
+ctx.save();ctx.shadowColor='rgba(15,3,25,.75)';ctx.shadowBlur=size*.25*D;ctx.shadowOffsetY=size*.08*D;ctx.strokeText(s,x,y+d);ctx.restore();
+ctx.strokeText(s,x,y+d*.5);ctx.strokeText(s,x,y);
+ctx.fillStyle='#8a2f3a';ctx.fillText(s,x,y+d);ctx.fillStyle=fill;ctx.fillText(s,x,y)}
+const sp='letterSpacing' in ctx;if(sp)ctx.letterSpacing=(ls*.3)+'px';
+ctx.font='800 '+ls+'px '+face;const wl=ctx.measureText('LITTLE').width;
+word('LITTLE',cx+(sp?ls*.15:0),yL,ls,'#fff4d6');
+if(sp)ctx.letterSpacing='0px';
+const bw=(tw-wl)/2-ls*.45,bt=ls*.14,bY=yL-ls*.36-bt/2;
+if(bw>ls*.4)for(const s of[-1,1]){const x=s<0?cx-tw/2:cx+tw/2-bw;ctx.fillStyle='#1a0720';ctx.fillRect(x-bt*.45,bY-bt*.45,bw+bt*.9,bt*1.9);ctx.fillStyle='#ffd9a0';ctx.fillRect(x,bY,bw,bt)}
+word('KNIGHT',cx,yK,sz,lin(0,yK-sz*.72,0,yK,0,'#fffbe6',.5,'#ffd9a0',1,'#ff9d4d'));
+word('TOWER CLIMB',cx,yT,ss,lin(0,yT-ss*.72,0,yT,0,'#ffb88a',1,'#ff6a3d'));
+}
+
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{
+try{draw()}catch(e){console.error(e)}
+window.coverReady=true});
+</script>
+</body>
+</html>

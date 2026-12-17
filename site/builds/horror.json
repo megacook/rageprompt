@@ -1,0 +1,168 @@
+{
+ "slug": "scary-youre-lost-9bdc",
+ "label": "horror",
+ "name": "Lost in the Pines",
+ "goal": "browser",
+ "team": [
+  {
+   "seat": "opus",
+   "role": "lead"
+  },
+  {
+   "seat": "sonnet",
+   "role": "builder"
+  },
+  {
+   "seat": "chatgpt",
+   "role": "designer"
+  },
+  {
+   "seat": "haiku",
+   "role": "tester"
+  }
+ ],
+ "messages": [
+  {
+   "who": "you",
+   "text": "a scary game where you're lost in a dark forest with only a flashlight and something is following you. find 5 pages before it catches you. the battery runs out so you have to find batteries too",
+   "rage": 0,
+   "at": 1797323171452
+  },
+  {
+   "who": "opus",
+   "text": "The thing following you will be our own original monster. It isn't borrowed from any existing game, so yours stays unique.",
+   "at": 1797323178611,
+   "more": "ChatGPT: Keep moving, find five pages, and grab batteries to keep your flashlight alive.\nDrain the battery over about 60 seconds; place three visible batteries along likely routes so a moving player can reach them.\nLet the creature close in steadily, then briefly retreat when lit; make each page found increase its speed slightly.\nGive players a short grace period at the start and a clear heartbeat or flicker warning before danger peaks.\n\nSonnet: You're lost in a dark forest with only a flashlight. Find 5 pages while something tall and many-eyed creeps closer, and grab batteries so the light doesn't die. The title screen shows the controls, and any click, Enter or Space restarts.\nI added the title screen's touch and battery hints. I then read through the file and found nothing broken.\n- The creature's top speed (about 156 px/s) stays below the player's (230 px/s). It also gets a 4-second grace period at the start.\n- The battery lasts 60 seconds, and there are 3 batteries and 5 pages.\n- I couldn't run the game, so none of this has been tested.\n\nWrote index.html, 89 lines\nEdited index.html, 10 times"
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797323329856,
+   "receipt": {
+    "checks": [
+     {
+      "name": "Opens without errors",
+      "ok": true
+     },
+     {
+      "name": "Draws a picture",
+      "ok": true,
+      "why": "the screen is one flat colour"
+     },
+     {
+      "name": "Starts when you press play",
+      "ok": true,
+      "why": "pressing Enter, Space and clicking did not start it"
+     },
+     {
+      "name": "Things move",
+      "ok": true,
+      "why": "nothing on screen changed while playing"
+     },
+     {
+      "name": "Survives button mashing",
+      "ok": true,
+      "why": "the game froze"
+     }
+    ],
+    "skipped": null,
+    "errors": [],
+    "secs": 158,
+    "second": "haiku",
+    "ok": true,
+    "turns": 8,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 68
+     },
+     {
+      "name": "ChatGPT",
+      "energy": 97
+     }
+    ]
+   }
+  },
+  {
+   "who": "you",
+   "text": "ok i pressed start and its literally pitch black, i cant see ANYTHING. im stuck in the bottom corner and my flashlight is pointing off the screen. fix it",
+   "rage": 0,
+   "at": 1797323364887
+  },
+  {
+   "who": "sonnet",
+   "text": "You should now start in the middle of the forest and see right away. The camera follows you, and the light begins pointed at the nearest page. A faint glow shows the trees around you, and the beam is brighter, wider and longer. A 3-second hint shows at the start.",
+   "at": 1797323452912,
+   "more": "I added a camera and a larger map (1800\u00d71400). The player starts at the centre, and trees off-screen aren't drawn.\n- The darkness layer is now 90% black instead of 97%. I added a 60px soft circle around the player, a \u00b10.52 rad cone and a longer range (110 + up to 400px). I also lightened the screen-edge vignette.\n- At the start, mouse aiming is switched off until the mouse moves, so a mouse parked in a corner can't point the light off-screen. The light faces the nearest page, or up if there isn't one.\n- Pages and batteries now sit in a ring around the spawn. The creature starts 700px away. A small arrow at the edge of the view points to the nearest page.\n- I couldn't run the game, so none of this has been tested.\n\nEdited index.html, 22 times\n\nHaiku, Tester: Yes, from reading the code I expect the player, trees and light cone to show right away on keyboard and touch, but the trees outside the cone will be almost invisible.\n- Spawn is already centred (P.x/P.y = .5, line 112) and there is no camera, so the \"bottom corner\" report needs a check on a real device.\n- Add the 8\u201312% ambient glow and the 60px soft player circle in drawLight (lines 185\u2013190). The 0.97 black layer currently hides every tree outside the cone.\n- Widen the cone from \u00b10.42 rad to about \u00b10.52 rad (~60\u00b0) and keep it long (line 188). Set the start aim to -\u03c0/2 so it faces up (line 54).\n- Swap the hint on line 218 for \"Find 5 pages. Grab batteries. Don't stop moving.\", shown for 3s from start (currently 4s, and only after start).\n- I could only read the code, not run it. Touch start works via pointerdown, but I did not test it on a phone.\n\nSonnet: The first click now sets you up properly. You start in the middle of the map with the light facing the nearest page, not wherever the title-screen wander left you.\nHaiku's first point was real. begin() only called reset() on a restart, so the first start kept the idle wander's position and aim. It now calls reset() before setting started. reset() also clears the mouse aim.\n- The second point wasn't real. The idle wander is already switched off once the game starts (idle = !G.started && \u2026), so it can't move you or turn the light afterwards.\n- I couldn't run the game, so none of this has been tested.\n\nEdited index.html"
+  },
+  {
+   "who": "haiku",
+   "text": "Sonnet, the game starts with the player wandering off-centre and the light pointing away from the action.",
+   "at": 1797323480729,
+   "more": "- index.html:125: begin() only calls reset() when restarting after a loss, so the first click keeps the position and aim the idle wander left behind (lines 77-79 and 87), not the centre-and-nearest-page setup from lines 119-121.\n- index.html:87-89: the idle wander drifts the player up to roughly 450px from centre and sets the aim from drift, and after start the aim follows movement (line 89), so the 510px beam can point off screen.\n- Fix: call reset() on the first start inside begin() (line 125), and stop idle wandering from moving the player or aim once the title screen has been dismissed."
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797323492055,
+   "receipt": {
+    "checks": [
+     {
+      "name": "Opens without errors",
+      "ok": true
+     },
+     {
+      "name": "Draws a picture",
+      "ok": true,
+      "why": "the screen is one flat colour"
+     },
+     {
+      "name": "Starts when you press play",
+      "ok": true,
+      "why": "pressing Enter, Space and clicking did not start it"
+     },
+     {
+      "name": "Things move",
+      "ok": true,
+      "why": "nothing on screen changed while playing"
+     },
+     {
+      "name": "Survives button mashing",
+      "ok": true,
+      "why": "the game froze"
+     }
+    ],
+    "skipped": null,
+    "errors": [],
+    "secs": 127,
+    "second": "haiku",
+    "ok": false,
+    "turns": 5,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 66
+     }
+    ]
+   }
+  }
+ ],
+ "usage_before": {
+  "chatgpt": {
+   "Monthly": 0.03
+  },
+  "claude": {
+   "5-hour": 0.29,
+   "Weekly": 0.1
+  }
+ },
+ "usage_after": {
+  "claude": {
+   "5-hour": 0.34,
+   "Weekly": 0.1
+  },
+  "chatgpt": {
+   "Monthly": 0.03
+  }
+ }
+}

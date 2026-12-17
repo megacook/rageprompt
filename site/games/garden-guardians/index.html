@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Garden Guardians</title>
+<style>
+/*> The page is just one canvas that fills the window, so the garden always fits your screen. */
+html,body{margin:0;height:100%;overflow:hidden;background:#2f7d32;font-family:"Trebuchet MS",Verdana,sans-serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="game.js"></script>
+<script src="draw.js"></script>
+<script src="fx.js"></script>
+<script>
+//> This grabs the canvas, the drawing surface, and resizes it whenever the window changes.
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+//> The path the bugs will walk, as points on a 16 by 9 grid. It winds and ends at the vegetables.
+const PATH = [[-1,2],[3,2],[3,6],[7,6],[7,1],[11,1],[11,5],[14,5],[14,3],[16,3]];
+const COLS = 16, ROWS = 9;
+const rand = (a, b) => a + Math.random() * (b - a);
+
+//> Grass tufts and flowers, scattered once with fixed positions so the lawn feels hand made.
+const deco = [];
+for (let i = 0; i < 160; i++) {
+  deco.push({ x: Math.random() * COLS, y: Math.random() * ROWS, t: Math.random() < .25 ? 1 : 0,
+    c: ['#ff6b9d','#ffd93d','#ffffff','#b388ff'][i % 4], ph: Math.random() * 6 });
+}
+
+//> Six harmless bugs crawl the path behind the title screen so the garden looks alive before you start.
+const demo = [];
+for (let i = 0; i < 6; i++) demo.push({ d: -i * 1.6, sp: 0.9 + (i % 3) * 0.5, k: i % 3 });
+const segLen = [], total = (() => { let t = 0;
+  for (let i = 0; i < PATH.length - 1; i++) { const l = Math.hypot(PATH[i+1][0]-PATH[i][0], PATH[i+1][1]-PATH[i][1]); segLen.push(l); t += l; }
+  return t; })();
+function posAt(d) {
+  d = Math.max(0, Math.min(total, d));
+  for (let i = 0; i < segLen.length; i++) {
+    if (d <= segLen[i]) { const f = d / segLen[i]; return [PATH[i][0] + (PATH[i+1][0]-PATH[i][0]) * f, PATH[i][1] + (PATH[i+1][1]-PATH[i][1]) * f]; }
+    d -= segLen[i];
+  }
+  return PATH[PATH.length - 1];
+}
+
+//> Floating petals drift across the screen. Small touch, but it makes the garden breathe.
+const petals = [];
+for (let i = 0; i < 24; i++) petals.push({ x: Math.random(), y: Math.random(), s: rand(.01, .03), v: rand(.01, .04), r: Math.random() * 6 });
+
+function drawScene(t, dt) {
+  const bar = BAR(), cell = Math.min(W / COLS, (H - bar) / ROWS), ox = (W - cell * COLS) / 2, oy = (H - bar - cell * ROWS) / 2;
+  //> Grass first: a checkerboard of two greens, like a freshly mown lawn.
+  g.fillStyle = '#2f7d32'; g.fillRect(0, 0, W, H);
+  L.cell = cell; L.ox = ox; L.oy = oy;
+  g.save(); g.translate(ox + SH.x, oy + SH.y);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    g.fillStyle = (x + y) % 2 ? '#5fc24a' : '#6ad155';
+    g.fillRect(x * cell, y * cell, cell + 1, cell + 1);
+  }
+  //> The dirt path: a thick brown line drawn three times, dark edge, mid tone, light centre, for a chunky look.
+  const P = i => [PATH[i][0] * cell + cell / 2 * (PATH[i][0] < 0 || PATH[i][0] >= COLS ? 0 : 1) , 0];
+  const pts = PATH.map(p => [(p[0] + .5) * cell, (p[1] + .5) * cell]);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  [[cell * .95, '#6b4423'], [cell * .8, '#a0703c'], [cell * .55, '#c28e55']].forEach(([w, c]) => {
+    g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+    pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+  });
+  //> Pebbles on the path, placed by a repeating pattern so they stay put.
+  for (let i = 0; i < 70; i++) {
+    const d = (i / 70) * total, p = posAt(d), a = i * 2.4;
+    g.fillStyle = i % 2 ? '#8a5c30' : '#dbb383';
+    g.beginPath(); g.ellipse((p[0] + .5 + Math.cos(a) * .2) * cell, (p[1] + .5 + Math.sin(a * 1.7) * .2) * cell, cell * .04, cell * .03, a, 0, 7); g.fill();
+  }
+  //> Grass tufts sway with a sine wave, and flowers sit among them. Skipped when they land on the path.
+  for (const d of deco) {
+    const gx = Math.floor(d.x), gy = Math.floor(d.y);
+    if (onPath(d.x, d.y)) continue;
+    const x = d.x * cell, y = d.y * cell, sw = Math.sin(t * 2 + d.ph) * cell * .03;
+    if (d.t) {
+      g.strokeStyle = '#2f8a3a'; g.lineWidth = cell * .03; g.beginPath(); g.moveTo(x, y + cell * .12); g.lineTo(x + sw, y); g.stroke();
+      g.fillStyle = d.c; g.beginPath(); g.arc(x + sw, y, cell * .06, 0, 7); g.fill();
+      g.fillStyle = '#ffd93d'; g.beginPath(); g.arc(x + sw, y, cell * .025, 0, 7); g.fill();
+    } else {
+      g.strokeStyle = '#3f9f3c'; g.lineWidth = cell * .035; g.lineCap = 'round'; g.beginPath();
+      g.moveTo(x - 4, y + 4); g.lineTo(x - 4 + sw, y - cell * .1); g.moveTo(x, y + 4); g.lineTo(x + sw, y - cell * .14); g.moveTo(x + 4, y + 4); g.lineTo(x + 4 + sw, y - cell * .1); g.stroke();
+    }
+  }
+  //> The vegetable patch at the end of the path: tilled soil with carrots, cabbages and tomatoes.
+  const vx = 14.2 * cell, vy = 3.6 * cell;
+  g.fillStyle = '#4a2c17'; rr(vx, vy, cell * 1.8, cell * 3.2, cell * .2); g.fill();
+  g.fillStyle = '#6b4226'; rr(vx + cell * .08, vy + cell * .08, cell * 1.64, cell * 3.04, cell * .15); g.fill();
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 2; c++) {
+    const x = vx + cell * (.5 + c * .8), y = vy + cell * (.45 + r * .6), k = (r + c) % 3, b = Math.sin(t * 2 + r + c) * cell * .01;
+    if (k === 0) { g.fillStyle = '#ff8a1f'; g.beginPath(); g.moveTo(x - cell*.08, y); g.lineTo(x + cell*.08, y); g.lineTo(x, y + cell*.24); g.fill(); g.fillStyle = '#3fbf4a'; g.beginPath(); g.arc(x, y - cell*.04 + b, cell*.08, 0, 7); g.fill(); }
+    else if (k === 1) { g.fillStyle = '#7ed957'; g.beginPath(); g.arc(x, y + b, cell * .15, 0, 7); g.fill(); g.fillStyle = '#b6f08a'; g.beginPath(); g.arc(x - 3, y - 3 + b, cell * .08, 0, 7); g.fill(); }
+    else { g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(x, y + b, cell * .13, 0, 7); g.fill(); g.fillStyle = '#fff'; g.globalAlpha = .6; g.beginPath(); g.arc(x - 4, y - 4 + b, cell * .035, 0, 7); g.fill(); g.globalAlpha = 1; g.fillStyle = '#2e9e3a'; g.fillRect(x - 3, y - cell * .16 + b, 6, 4); }
+  }
+  //> Little bugs walking the path: an ant, a snail and a winged aphid. Each is drawn from simple circles.
+  for (const b of (G.state === 'title' ? demo : bugs)) {
+    if (b.sp) { b.d += b.sp * dt; if (b.d > total + 1) b.d = -2; }
+    const p = posAt(b.d), q = posAt(b.d + .1), a = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    const x = (p[0] + .5) * cell, y = (p[1] + .5) * cell, s = cell * .3 * (b.sz || 1), bob = Math.sin(t * 10 + b.d * 5) * s * .08;
+    g.save(); g.translate(x, y + bob); g.rotate(a);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, s * .5, s * .9, s * .35, 0, 0, 7); g.fill();
+    if (b.k === 0) { g.fillStyle = '#7a1f1f'; [-.6, 0, .6].forEach((o, i) => { g.beginPath(); g.arc(o * s, 0, s * (i === 1 ? .35 : .4), 0, 7); g.fill(); }); g.fillStyle = '#b33'; g.beginPath(); g.arc(-.6 * s - 2, -2, s * .15, 0, 7); g.fill(); }
+    else if (b.k === 1) { g.fillStyle = '#ffd6a0'; g.beginPath(); g.ellipse(0, 0, s * .9, s * .35, 0, 0, 7); g.fill(); g.fillStyle = '#c0762e'; g.beginPath(); g.arc(-s * .1, -s * .2, s * .55, 0, 7); g.fill(); g.strokeStyle = '#7a4417'; g.lineWidth = 2; g.beginPath(); g.arc(-s * .1, -s * .2, s * .3, 0, 5); g.stroke(); }
+    else if (b.k === 2) { const f = Math.sin(t * 30) * .3; g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-s * .1, -s * (.6 + f), s * .5, s * .25, .5, 0, 7); g.fill(); g.beginPath(); g.ellipse(-s * .1, s * (.6 + f), s * .5, s * .25, -.5, 0, 7); g.fill(); g.fillStyle = '#8bd43a'; g.beginPath(); g.ellipse(0, 0, s * .6, s * .4, 0, 0, 7); g.fill(); }
+    //> The boss beetle: a huge purple shell with gold studs and a horn. It only draws when the final wave starts.
+    else { g.fillStyle = '#2a0f38'; g.beginPath(); g.ellipse(0, 0, s * 1.0, s * .75, 0, 0, 7); g.fill(); g.fillStyle = '#6a2c8a'; g.beginPath(); g.ellipse(-s * .1, 0, s * .85, s * .62, 0, 0, 7); g.fill();
+      g.strokeStyle = '#2a0f38'; g.lineWidth = 3; g.beginPath(); g.moveTo(-s * .9, 0); g.lineTo(s * .7, 0); g.stroke();
+      g.fillStyle = '#ffc93d'; for (let i = -2; i <= 1; i++) { g.beginPath(); g.arc(i * s * .3 - s * .1, -s * .3, s * .08, 0, 7); g.arc(i * s * .3 - s * .1, s * .3, s * .08, 0, 7); g.fill(); }
+      g.fillStyle = '#2a0f38'; g.beginPath(); g.moveTo(s * .95, -s * .2); g.lineTo(s * 1.6, -s * .05); g.lineTo(s * .95, s * .1); g.fill(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(s * .55, -s * .15, s * .13, 0, 7); g.arc(s * .55, s * .15, s * .13, 0, 7); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(s * .6, -s * .15, s * .06, 0, 7); g.arc(s * .6, s * .15, s * .06, 0, 7); g.fill();
+    g.restore();
+  }
+  drawGame(t, dt, cell);
+  drawPlayer(t, dt, cell);
+  g.restore();
+  //> Petals blowing across, drawn last so they float over everything.
+  for (const p of petals) {
+    p.x += p.v * dt; p.y += Math.sin(t + p.r) * .02 * dt + .008 * dt; p.r += dt;
+    if (p.x > 1.05) { p.x = -.05; p.y = Math.random(); } if (p.y > 1) p.y = 0;
+    g.save(); g.translate(p.x * W, p.y * H); g.rotate(p.r); g.fillStyle = 'rgba(255,182,213,.85)';
+    g.beginPath(); g.ellipse(0, 0, p.s * W * .35, p.s * W * .2, 0, 0, 7); g.fill(); g.restore();
+  }
+  //> A soft dark edge around the screen, called a vignette, to pull your eye to the middle.
+  const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .75);
+  gr.addColorStop(0, 'rgba(0,30,0,0)'); gr.addColorStop(1, 'rgba(0,30,0,.45)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+}
+//> The gardener, our player. Position, speed, and a target spot they are walking toward.
+const L = { cell: 60, ox: 0, oy: 0 };
+const me = { x: 8, y: 4, vx: 0, vy: 0, tx: 8, ty: 4, face: 1, step: 0, idle: 0, hover: null, ring: 0 };
+const keys = {}, dust = [];
+let lastInput = -99;
+//> Mouse, touch and pen all share one set of handlers, so tapping and clicking behave the same.
+function toGrid(e) { return [(e.clientX - L.ox) / L.cell, (e.clientY - L.oy) / L.cell]; }
+cv.addEventListener('pointerdown', e => {
+  if (gameTap(e)) { e.preventDefault(); return; }
+  const [x, y] = toGrid(e); me.tx = Math.max(.3, Math.min(COLS - .3, x)); me.ty = Math.max(.5, Math.min(ROWS - .3, y));
+  me.ring = 1; lastInput = T; me.hover = [Math.floor(x), Math.floor(y)]; e.preventDefault();
+});
+cv.addEventListener('pointermove', e => { const [x, y] = toGrid(e); me.hover = [Math.floor(x), Math.floor(y)]; });
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; lastInput = T; if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+function drawPlayer(t, dt, cell) {
+  //> Keyboard steering: arrows or WASD set a direction, and it overrides any tap target.
+  let kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  let ky = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  if (kx || ky) { const l = Math.hypot(kx, ky); me.tx = me.x + kx / l * .8; me.ty = me.y + ky / l * .8; }
+  //> With nobody touching anything, the gardener strolls to random spots so the preview is never still.
+  if (G.state !== 'play' && t - lastInput > 1.5 && Math.hypot(me.tx - me.x, me.ty - me.y) < .15) {
+    me.idle += dt; if (me.idle > .5) { me.idle = 0; me.tx = rand(1, COLS - 1); me.ty = rand(1.5, ROWS - 1); me.ring = .8; }
+  }
+  //> Easing: speed builds up and fades out smoothly instead of snapping, which is what makes moving feel good.
+  const dx = me.tx - me.x, dy = me.ty - me.y, dist = Math.hypot(dx, dy);
+  const want = Math.min(6.5, dist * 7), k = 1 - Math.exp(-14 * dt);
+  const wx = dist > .02 ? dx / dist * want : 0, wy = dist > .02 ? dy / dist * want : 0;
+  me.vx += (wx - me.vx) * k; me.vy += (wy - me.vy) * k;
+  me.x += me.vx * dt; me.y += me.vy * dt;
+  const sp = Math.hypot(me.vx, me.vy);
+  if (Math.abs(me.vx) > .3) me.face += ((me.vx > 0 ? 1 : -1) - me.face) * (1 - Math.exp(-20 * dt));
+  me.step += sp * dt * 2.2;
+  //> Puffs of dust kick up from the boots while running. Each puff shrinks and fades, then disappears.
+  if (sp > 2 && Math.random() < dt * 22 && dust.length < 60) dust.push({ x: me.x, y: me.y + .3, l: 0, vx: rand(-.3, .3), vy: rand(-.4, -.1) });
+  for (let i = dust.length - 1; i >= 0; i--) {
+    const d = dust[i]; d.l += dt * 2.2; d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.l >= 1) { dust.splice(i, 1); continue; }
+    g.fillStyle = `rgba(230,200,150,${.5 * (1 - d.l)})`; g.beginPath(); g.arc(d.x * cell, d.y * cell, cell * (.04 + d.l * .09), 0, 7); g.fill();
+  }
+  //> The tile under your finger or mouse glows, showing where a plant would go.
+  if (me.hover) {
+    const [hx, hy] = me.hover;
+    if (hx >= 0 && hx < COLS && hy >= 0 && hy < ROWS) {
+      const ok = G.state !== 'play' ? !onPath(hx + .5, hy + .5) : tileFree(hx, hy); g.fillStyle = ok ? 'rgba(255,255,255,.28)' : 'rgba(255,60,60,.25)';
+      g.strokeStyle = ok ? 'rgba(255,255,255,.9)' : 'rgba(255,90,90,.8)'; g.lineWidth = 3;
+      rr(hx * cell + 3, hy * cell + 3, cell - 6, cell - 6, cell * .15); g.fill(); g.stroke();
+    }
+  }
+  //> A ring pulses out where you tapped, so you know the gardener heard you.
+  if (me.ring > 0) {
+    me.ring -= dt * 2.2; const r = (1 - Math.max(0, me.ring)) * cell * .5;
+    g.strokeStyle = `rgba(255,243,160,${Math.max(0, me.ring)})`; g.lineWidth = 4; g.beginPath(); g.arc(me.tx * cell, me.ty * cell, r, 0, 7); g.stroke();
+  }
+  //> The gardener drawn from shapes: squashes while stepping, leans into the run, wears a straw hat.
+  const bob = Math.abs(Math.sin(me.step)) * cell * .09 * Math.min(1, sp / 3), sq = 1 + Math.sin(me.step * 2) * .05 * Math.min(1, sp / 3);
+  const s = cell * .4, px = me.x * cell, py = me.y * cell;
+  g.save(); g.translate(px, py);
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(0, s * .85, s * .8 * (1 - bob / cell), s * .3, 0, 0, 7); g.fill();
+  g.translate(0, -bob); g.rotate(me.vx * .02 * me.face); g.scale(me.face * (2 - sq), sq);
+  const fs = Math.sin(me.step) * s * .3 * Math.min(1, sp / 3);
+  g.fillStyle = '#5a3a1e'; g.beginPath(); g.ellipse(-s * .3 + fs, s * .8, s * .3, s * .18, 0, 0, 7); g.ellipse(s * .3 - fs, s * .8, s * .3, s * .18, 0, 0, 7); g.fill();
+  g.fillStyle = '#3d7bd9'; rr(-s * .6, -s * .1, s * 1.2, s * .95, s * .35); g.fill();
+  g.fillStyle = '#6fa3ee'; rr(-s * .45, -s * .02, s * .5, s * .6, s * .2); g.fill();
+  g.fillStyle = '#ffd7a8'; g.beginPath(); g.arc(0, -s * .45, s * .52, 0, 7); g.fill();
+  g.fillStyle = '#ffb38a'; g.beginPath(); g.arc(s * .25, -s * .3, s * .12, 0, 7); g.fill();
+  g.fillStyle = '#222'; g.beginPath(); g.arc(s * .2, -s * .5, s * .07, 0, 7); g.arc(s * .42, -s * .5, s * .07, 0, 7); g.fill();
+  g.fillStyle = '#e8b948'; g.beginPath(); g.ellipse(0, -s * .85, s * 1.0, s * .26, 0, 0, 7); g.fill();
+  g.fillStyle = '#f6d36b'; g.beginPath(); g.ellipse(0, -s * 1.0, s * .55, s * .4, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#d6402f'; g.fillRect(-s * .55, -s * .98, s * 1.1, s * .13);
+  g.restore();
+}
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function onPath(px, py) {
+  for (let i = 0; i < PATH.length - 1; i++) {
+    const [ax, ay] = PATH[i], [bx, by] = PATH[i + 1];
+    const minx = Math.min(ax, bx) - .1, maxx = Math.max(ax, bx) + 1.1, miny = Math.min(ay, by) - .1, maxy = Math.max(ay, by) + 1.1;
+    if (px >= minx && px <= maxx && py >= miny && py <= maxy) return true;
+  }
+  return px > 14 && py > 3.4 && py < 7;
+}
+
+//> This is the game loop. It runs about 60 times a second, and every game has one.
+let last = performance.now(), T = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  //> Each step has its own safety net, so one bad frame in one part can never freeze the whole game.
+  try { update(dt); } catch (e) { console.error(e); }
+  try { drawScene(T, dt); } catch (e) { console.error(e); g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  try { drawFx(T, dt); } catch (e) { console.error(e); g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  try { drawUI(T); } catch (e) { console.error(e); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+//> The app reads the game through this: has it started, is it over, and what is the score right now.
+window.rage = { get started() { return G.state !== 'title'; }, get over() { return G.state === 'win' || G.state === 'lose'; }, get score() { return G.score; } };
+</script>
+</body>
+</html>

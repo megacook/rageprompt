@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little Knight: Tower Climb - Cover</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+// Seeded randomness so the cover is the same every time.
+let seed=9301;
+const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rnd=(a,b)=>a+R()*(b-a);
+const gold='#ffd34d',ink='rgba(20,5,30,.9)';
+
+function draw(){
+seed=9301;
+const D=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
+cv.width=Math.round(W*D);cv.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);
+const wide=W>H*1.15,M=Math.min(W,H),U=M/620,K=M*.0078;
+const hx=wide?W*.66:W*.40,hy=wide?H*.60:H*.72;   // the knight's feet
+const sx=hx-6*K,sy=hy-8*K,sr=M*.24;              // the sun sits right behind him
+const lin=(x0,y0,x1,y1,...s)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);for(let i=0;i<s.length;i+=2)g.addColorStop(s[i],s[i+1]);return g};
+const rad=(x,y,r0,r1,...s)=>{const g=ctx.createRadialGradient(x,y,r0,x,y,r1);for(let i=0;i<s.length;i+=2)g.addColorStop(s[i],s[i+1]);return g};
+const glow=(x,y,r,c0,c1)=>{ctx.fillStyle=rad(x,y,0,r,0,c0,1,c1);ctx.fillRect(x-r,y-r,r*2,r*2)};
+
+// Sunset sky, the game's own gradient.
+ctx.fillStyle=lin(0,0,0,H,0,'#1e0f3d',.35,'#6b2a6e',.62,'#d4506a',.82,'#ff9a4a',1,'#ffd27a');ctx.fillRect(0,0,W,H);
+for(let i=0;i<130;i++){const x=R()*W,y=R()*H*.5,r=rnd(.6,2)*U;ctx.globalAlpha=rnd(.25,.9)*(1-y/H*1.7);ctx.fillStyle='#fff';ctx.fillRect(x,y,r,r)}
+ctx.globalAlpha=1;
+
+// Sun: wide glow, light rays, glowing disc.
+ctx.fillStyle=rad(sx,sy,sr*.4,sr*3.4,0,'rgba(255,220,140,.75)',1,'rgba(255,140,80,0)');ctx.fillRect(0,0,W,H);
+ctx.globalCompositeOperation='lighter';
+ctx.fillStyle=rad(sx,sy,sr*.8,Math.max(W,H),0,'rgba(255,200,120,.16)',1,'rgba(255,160,90,0)');
+for(let i=0;i<18;i++){const a=i/18*6.283+.13+rnd(-.05,.05),w=rnd(.03,.08),L=Math.max(W,H)*1.2;
+ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(a-w)*L,sy+Math.sin(a-w)*L);ctx.lineTo(sx+Math.cos(a+w)*L,sy+Math.sin(a+w)*L);ctx.fill()}
+ctx.globalCompositeOperation='source-over';
+ctx.fillStyle=lin(0,sy-sr,0,sy+sr,0,'#fff6cf',1,'#ffb35a');ctx.beginPath();ctx.arc(sx,sy,sr,0,7);ctx.fill();
+
+// Drifting clouds.
+for(let i=0;i<9;i++){const x=R()*W,y=rnd(.08,.6)*H,w=rnd(120,300)*U*1.3;ctx.fillStyle='rgba(255,150,130,'+rnd(.22,.45)+')';
+ctx.beginPath();ctx.ellipse(x,y,w,w*.1,0,0,7);ctx.ellipse(x+w*.3,y-6*U,w*.5,w*.08,0,0,7);ctx.fill()}
+
+// Layered hills, paler when further away.
+function hills(base,amp,col,s){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
+for(let x=0;x<=W+8;x+=8)ctx.lineTo(x,H*base-Math.sin(x/U*.004+s)*amp*U-Math.sin(x/U*.011+s*2)*amp*U*.4);
+ctx.lineTo(W,H);ctx.fill()}
+hills(.70,40,'#8a3a72',1);hills(.79,34,'#4a1d56',4);
+
+// The tower: dark silhouette, crooked battlements, glowing windows, a flag at the summit.
+function tower(x,top,tw){const q=tw/300;
+ctx.fillStyle='#e4ebf7';ctx.fillRect(x+tw*.5-2*q,top-120*q,4*q,100*q);
+ctx.fillStyle='#d6392b';ctx.beginPath();ctx.moveTo(x+tw*.5+2*q,top-120*q);
+for(let i=0;i<=40;i+=5)ctx.lineTo(x+tw*.5+(2+i*1.6)*q,top+(-120+Math.sin(i*.25)*4+i*.1)*q);
+for(let i=40;i>=0;i-=5)ctx.lineTo(x+tw*.5+(2+i*1.6)*q,top+(-88+Math.sin(i*.25)*4)*q);ctx.fill();
+ctx.fillStyle='#1b0d24';ctx.fillRect(x,top,tw,H);
+for(let i=0;i<6;i++){const bx=x+i*tw/6;if(i%2==0||i==5)ctx.fillRect(bx,top-(26+i*7%13)*q,tw/6-4*q,30*q)}
+ctx.fillRect(x-12*q,top+40*q,tw+24*q,16*q);ctx.fillRect(x-12*q,top+(H-top)*.45,tw+24*q,14*q);
+ctx.fillStyle='rgba(255,150,90,.3)';ctx.fillRect(x,top,9*q,H);
+ctx.fillStyle='#0f0618';for(let i=0;i<220;i++){ctx.globalAlpha=rnd(.1,.3);ctx.fillRect(x+R()*(tw-20*q),top+R()*(H-top),rnd(8,18)*q,3*q)}ctx.globalAlpha=1;
+for(let i=0;i<7;i++){const wy=top+80*q+i*(H-top)*.125,wx=x+tw*(i%2?.3:.62),r=10*q;
+ctx.globalCompositeOperation='lighter';glow(wx,wy+10*q,r*5,'rgba(255,150,60,.35)','rgba(255,150,60,0)');ctx.globalCompositeOperation='source-over';
+ctx.fillStyle='rgba(255,180,80,'+rnd(.75,1)+')';ctx.beginPath();ctx.moveTo(wx-r,wy+34*q);ctx.lineTo(wx-r,wy+10*q);ctx.arc(wx,wy+10*q,r,Math.PI,0);ctx.lineTo(wx+r,wy+34*q);ctx.fill()}
+for(let i=0;i<12;i++){const z=rnd(6,14)*q;ctx.save();ctx.translate(x+tw*.5+rnd(-.9,.9)*tw,top+R()*(H-top)*.8);ctx.rotate(R()*6);ctx.fillStyle='#1b0d24';ctx.fillRect(-z/2,-z/2,z,z*.7);ctx.restore()}}
+if(wide)tower(W*.845,H*.13,W*.11);else tower(W*.72,H*.44,W*.2);
+
+// Warm haze near the horizon, then the nearest dark ridge.
+ctx.fillStyle=lin(0,H*.45,0,H*.95,0,'rgba(255,140,90,0)',1,'rgba(255,140,90,.28)');ctx.fillRect(0,0,W,H);
+hills(.87,24,'#1b0d24',8);
+
+// A floating stone block, shaped exactly like the game's. Cracked ones glow red.
+function plat(cx,ty,w,h,s,cr,a){ctx.save();ctx.globalAlpha=a;ctx.translate(cx,ty);ctx.scale(s,s);const x=-w/2;
+ctx.fillStyle=lin(0,0,0,h,0,cr?'#a0707a':'#9a7a92',1,cr?'#5a3040':'#4a3358');
+ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+w,0);ctx.lineTo(x+w-6,h);ctx.lineTo(x+w*.7,h+6);ctx.lineTo(x+w*.4,h);ctx.lineTo(x+6,h+4);ctx.closePath();ctx.fill();
+if(cr){ctx.fillStyle='rgba(255,90,60,.3)';ctx.fill()}
+ctx.fillStyle=lin(0,h*.4,0,h+6,0,'rgba(20,5,30,0)',1,'rgba(20,5,30,.45)');ctx.fill();
+ctx.fillStyle='#ffc58a';ctx.fillRect(x,0,w,2.4);ctx.fillStyle='rgba(255,240,200,.8)';ctx.fillRect(x,0,w,.9);
+ctx.strokeStyle='rgba(20,5,30,.4)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+w*.33,2.4);ctx.lineTo(x+w*.33,h);ctx.moveTo(x+w*.66,2.4);ctx.lineTo(x+w*.66,h);ctx.stroke();
+if(cr){ctx.strokeStyle='rgba(20,5,30,.75)';ctx.beginPath();ctx.moveTo(x+w*.5,0);ctx.lineTo(x+w*.45,6);ctx.lineTo(x+w*.55,10);ctx.lineTo(x+w*.5,h);
+ctx.moveTo(x+w*.2,0);ctx.lineTo(x+w*.24,7);ctx.lineTo(x+w*.17,h);ctx.stroke()}
+ctx.restore()}
+function coin(x,y,s){ctx.globalCompositeOperation='lighter';glow(x,y,34*s,'rgba(255,200,70,.55)','rgba(255,200,70,0)');ctx.globalCompositeOperation='source-over';
+ctx.save();ctx.translate(x,y);ctx.scale(s*.82,s);ctx.fillStyle=gold;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill();
+ctx.fillStyle='#fff0a0';ctx.beginPath();ctx.arc(-2,-2,4,0,7);ctx.fill();ctx.strokeStyle='#c98a1a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.stroke();ctx.restore()}
+
+// The climb: far blocks fade into the haze, the near ones frame the leap.
+plat(hx-105*K,hy+30*K,60,18,K*.4,false,.55);plat(hx-70*K,hy+22*K,56,18,K*.5,false,.7);
+plat(hx+22*K,hy-60*K,50,18,K*.4,false,.6);coin(hx+22*K,hy-68*K,K*.4);
+plat(hx+52*K,hy-20*K,50,16,K,false,1);coin(hx+46*K,hy-36*K,K*.85);
+const bx=hx-26*K,by=hy+16*K;
+// The cracked block he just left is breaking up beneath him.
+for(let i=0;i<14;i++){const z=rnd(2,5.5)*K;ctx.save();ctx.translate(bx+rnd(-30,30)*K,by+rnd(18,58)*K);ctx.rotate(R()*6);
+ctx.fillStyle=i%3?'#5a3040':'#7a4a58';ctx.fillRect(-z/2,-z/2,z,z*.7);ctx.fillStyle='#ffb27a';ctx.fillRect(-z/2,-z/2,z,z*.12);ctx.restore()}
+plat(bx,by,58,16,K,true,1);
+for(let i=0;i<16;i++){const t=R();ctx.globalAlpha=.55*(1-t*.6);ctx.fillStyle='#e8b38a';ctx.beginPath();
+ctx.arc(bx+(4+t*18+rnd(-7,7))*K,by-(t*12+rnd(0,5))*K,rnd(1.2,3.6)*K*(1-t*.4),0,7);ctx.fill()}
+ctx.globalAlpha=1;
+
+// The knight's lantern glow, then the knight himself in mid-leap.
+ctx.globalCompositeOperation='lighter';glow(hx,hy-24*K,70*K,'rgba(255,190,110,.4)','rgba(255,120,60,0)');ctx.globalCompositeOperation='source-over';
+function knight(x,y,k){ctx.save();ctx.translate(x,y);ctx.rotate(-.2);ctx.scale(k,k*1.08);ctx.lineJoin='round';ctx.lineWidth=1.5;ctx.strokeStyle=ink;
+const so=()=>{ctx.stroke();ctx.fill()};
+const steel=lin(-12,0,12,0,0,'#6f7ca0',.5,'#e9eff9',1,'#565b84');
+// Rim light from the sun behind him.
+ctx.save();ctx.shadowColor='rgba(255,220,150,.95)';ctx.shadowBlur=M*.045*D;ctx.fillStyle='#ffe2a8';
+ctx.beginPath();ctx.roundRect(-11,-26,22,20,5);ctx.moveTo(10,-31);ctx.arc(0,-31,10,0,7);ctx.fill();ctx.restore();
+// Plume streaming back.
+ctx.fillStyle=lin(-27,0,0,0,0,'#ff6a4a',1,'#c0281f');ctx.beginPath();ctx.moveTo(-1,-41);ctx.quadraticCurveTo(-14,-56,-28,-41);ctx.quadraticCurveTo(-18,-43,-15,-34);ctx.quadraticCurveTo(-9,-41,-1,-38);ctx.closePath();so();
+// Boots, one kicked back and one tucked up.
+ctx.fillStyle='#4a2a3a';
+ctx.save();ctx.translate(-8,-5);ctx.rotate(.55);ctx.beginPath();ctx.roundRect(-4.5,-2,9,9,2);so();ctx.fillStyle='#ffb27a';ctx.fillRect(-4.5,5.6,9,1.2);ctx.restore();
+ctx.save();ctx.translate(7,-8);ctx.rotate(-.4);ctx.beginPath();ctx.roundRect(-4.5,-3,9,9,2);so();ctx.fillStyle='#ffb27a';ctx.fillRect(-4.5,4.6,9,1.2);ctx.restore();
+// Armour and red belt.
+ctx.fillStyle=steel;ctx.beginPath();ctx.roundRect(-11,-26,22,20,5);so();
+ctx.fillStyle=lin(0,-26,0,-6,0,'rgba(40,20,70,0)',1,'rgba(40,20,70,.35)');ctx.fill();
+ctx.fillStyle='#c0392b';ctx.fillRect(-11,-12,22,4);ctx.fillStyle=gold;ctx.fillRect(1,-12.6,4.4,5.2);
+// Helmet with the glowing visor.
+ctx.fillStyle=steel;ctx.beginPath();ctx.arc(0,-31,10,0,7);so();
+ctx.fillStyle='#2a1838';ctx.beginPath();ctx.roundRect(-.5,-35.4,11.2,6.8,2);ctx.fill();
+ctx.save();ctx.shadowColor='#ffb347';ctx.shadowBlur=M*.02*D;ctx.fillStyle='#ffc56a';ctx.fillRect(1,-34,9.5,4);ctx.fillStyle='#fff3c8';ctx.fillRect(1,-33.4,9.5,1.3);ctx.restore();
+ctx.strokeStyle='rgba(255,230,170,.95)';ctx.lineWidth=1;ctx.lineCap='round';
+ctx.beginPath();ctx.arc(0,-31,8.7,2.5,4.5);ctx.stroke();ctx.beginPath();ctx.moveTo(-9.7,-10);ctx.lineTo(-9.7,-21);ctx.stroke();
+// Sword raised high.
+ctx.strokeStyle=ink;ctx.lineWidth=1.5;ctx.translate(11,-21);ctx.rotate(.3);
+ctx.fillStyle=lin(-1.8,0,1.8,0,0,'#fff8dc',1,'#ffd98a');ctx.beginPath();ctx.moveTo(-1.8,-3);ctx.lineTo(-1.8,-27);ctx.lineTo(0,-32);ctx.lineTo(1.8,-27);ctx.lineTo(1.8,-3);ctx.closePath();so();
+ctx.fillStyle=gold;ctx.beginPath();ctx.roundRect(-5,-4.4,10,2.8,1);so();
+ctx.fillStyle='#4a2a3a';ctx.fillRect(-1.1,-1.6,2.2,5);
+ctx.fillStyle=steel;ctx.beginPath();ctx.arc(0,1,3.6,0,7);so();
+ctx.globalCompositeOperation='lighter';glow(0,-31,13,'rgba(255,240,190,.95)','rgba(255,200,120,0)');
+ctx.strokeStyle='rgba(255,245,210,.9)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-15,-31);ctx.lineTo(15,-31);ctx.moveTo(0,-43);ctx.lineTo(0,-19);ctx.stroke();
+ctx.restore();ctx.globalCompositeOperation='source-over'}
+knight(hx,hy,K);
+
+// The rubble line climbing up from below, glowing hot.
+const ry=H*(wide?.9:.885),sc=K*.5;
+ctx.fillStyle=lin(0,ry-200*sc,0,ry,0,'rgba(255,120,40,0)',1,'rgba(255,120,40,.5)');ctx.fillRect(0,ry-200*sc,W,200*sc);
+ctx.fillStyle=lin(0,ry-14*sc,0,ry+70*sc,0,'#ffb05a',.25,'#ff7a2a',.5,'#4a1a2e',1,'#12061a');ctx.beginPath();ctx.moveTo(0,H);
+for(let i=0,x=0;x<=W+20*sc;i++,x+=20*sc)ctx.lineTo(x,ry+Math.sin(i*1.4)*6*sc-Math.abs(Math.sin(i*7.3))*14*sc);
+ctx.lineTo(W,H);ctx.fill();
+ctx.fillStyle='#1b0d24';for(let i=0,x=-10*sc;x<W;i++,x+=46*sc){const h=(8+Math.abs(Math.sin(i*3.1))*18)*sc;ctx.beginPath();ctx.moveTo(x,ry+22*sc);ctx.lineTo(x+10*sc,ry+22*sc-h);ctx.lineTo(x+30*sc,ry+22*sc);ctx.fill()}
+ctx.globalCompositeOperation='lighter';
+ctx.fillStyle=lin(0,ry-H*.3,0,ry,0,'rgba(255,90,30,0)',1,'rgba(255,100,30,.42)');ctx.fillRect(0,ry-H*.3,W,H);
+ctx.globalCompositeOperation='source-over';
+
+// Bats with red eyes sweeping in.
+function bat(x,y,s,f){ctx.globalCompositeOperation='lighter';glow(x,y,46*s,'rgba(255,60,90,.4)','rgba(255,60,90,0)');ctx.globalCompositeOperation='source-over';
+ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.rotate(f*.12);ctx.fillStyle='#2a1238';ctx.strokeStyle='rgba(255,120,160,.6)';ctx.lineWidth=1.5;
+for(const d of[-1,1]){ctx.beginPath();ctx.moveTo(d*4,-3);ctx.quadraticCurveTo(d*20,-18*f-8,d*32,-4*f+2);ctx.quadraticCurveTo(d*22,2,d*17,7);ctx.quadraticCurveTo(d*10,2,d*4,6);ctx.fill();ctx.stroke()}
+ctx.beginPath();ctx.ellipse(0,0,7,9,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-6,-6);ctx.lineTo(-5,-15);ctx.lineTo(-1,-8);ctx.moveTo(6,-6);ctx.lineTo(5,-15);ctx.lineTo(1,-8);ctx.fill();
+ctx.fillStyle='#ff4a5a';ctx.shadowColor='#ff4a5a';ctx.shadowBlur=8*s*D;ctx.beginPath();ctx.arc(-3,-2,2,0,7);ctx.arc(3,-2,2,0,7);ctx.fill();ctx.restore()}
+const bats=wide?[[.52,.17,.55,.8],[.74,.85,.3,-.4],[.07,.17,.24,.5],[.33,.84,.2,.2]]:[[.15,.5,.5,.8],[.88,.75,.3,-.4],[.1,.79,.22,.4]];
+for(const b of bats)bat(W*b[0],H*b[1],K*b[2],b[3]);
+
+// Sparks off the breaking block, embers drifting up everywhere.
+ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+for(let i=0;i<22;i++){const a=rnd(0,6.28),d=rnd(6,34)*K,l=rnd(2,6)*K,x=bx+Math.cos(a)*d,y=by+10*K+Math.sin(a)*d*.7;
+ctx.globalAlpha=rnd(.4,1);ctx.strokeStyle=i%2?'#ffb070':'#ffe27a';ctx.lineWidth=rnd(1.5,3.2)*U;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l*.7+l*.3);ctx.stroke()}
+for(let i=0;i<110;i++){const x=R()*W,y=H*(1-Math.pow(R(),1.7)),r=rnd(1,2.8)*U*1.3;ctx.globalAlpha=rnd(.25,.85);ctx.fillStyle='rgb(255,190,100)';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ctx.globalAlpha=1;
+for(let i=0;i<9;i++){const x=R()*W,y=H*rnd(.45,1),r=rnd(8,20)*U;glow(x,y,r,'rgba(255,170,90,.28)','rgba(255,170,90,0)')}
+ctx.globalCompositeOperation='source-over';
+
+// Vignette to pull the eye to the knight.
+ctx.fillStyle=rad(W/2,H/2,M*.42,Math.max(W,H)*.75,0,'rgba(20,5,30,0)',1,'rgba(20,5,30,.6)');ctx.fillRect(0,0,W,H);
+
+// The title, in the game's own chunky outlined lettering.
+const face='"Trebuchet MS",Verdana,system-ui,Helvetica,Arial,sans-serif';
+function word(s,x,y,size,fill){ctx.font='800 '+size+'px '+face;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+ctx.save();ctx.shadowColor='rgba(20,5,30,.7)';ctx.shadowBlur=size*.22*D;ctx.shadowOffsetY=size*.07*D;
+ctx.lineWidth=size*.15;ctx.strokeStyle='rgba(20,5,30,.95)';ctx.strokeText(s,x,y);ctx.restore();
+ctx.fillStyle=fill;ctx.fillText(s,x,y)}
+ctx.font='800 100px '+face;
+const wd=Math.max(ctx.measureText('LITTLE').width,ctx.measureText('KNIGHT').width),ws=ctx.measureText('TOWER CLIMB').width;
+const tw=wide?W*.34:W*.7,sz=Math.min(100*tw/wd,wide?H*.2:H*.125),cx=wide?W*.25:W*.5;
+const y1=wide?H*.45-sz*.7:H*.125,y2=y1+sz*.95,ss=Math.min(sz*.6,wd*sz/ws*.98),y3=y2+sz*.5+ss*.72;
+ctx.globalCompositeOperation='lighter';glow(cx,(y1+y3)/2,sz*2.6,'rgba(255,150,90,.16)','rgba(255,150,90,0)');ctx.globalCompositeOperation='source-over';
+word('LITTLE',cx,y1,sz,lin(0,y1-sz*.4,0,y1+sz*.4,0,'#fff4d6',.55,'#ffd9a0',1,'#ffb060'));
+word('KNIGHT',cx,y2,sz,lin(0,y2-sz*.4,0,y2+sz*.4,0,'#fff4d6',.55,'#ffd9a0',1,'#ffb060'));
+word('TOWER CLIMB',cx,y3,ss,lin(0,y3-ss*.4,0,y3+ss*.4,0,'#ffb07a',1,'#ff7445'));
+}
+
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{
+try{draw()}catch(e){console.error(e)}
+window.coverReady=true});
+</script>
+</body>
+</html>

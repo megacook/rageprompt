@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Magma Tap</title>
+<style>
+/*> The page is just one full-window canvas. Everything you see is drawn onto it by code. */
+html,body{margin:0;height:100%;overflow:hidden;background:#1a0b2e;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+//> This makes the canvas match your window and phone sharpness, and re-fits whenever you rotate or resize.
+function fit() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', fit); fit();
+
+//> Stars and embers: each has its own position, size and speed, so the sky never looks repeated.
+const stars = Array.from({length: 70}, () => ({x: Math.random(), y: Math.random() * 0.5, s: Math.random() * 1.6 + 0.4, p: Math.random() * 6}));
+const embers = Array.from({length: 40}, () => ({x: Math.random(), y: Math.random(), s: Math.random() * 2.5 + 1, v: Math.random() * 0.05 + 0.03, p: Math.random() * 6}));
+const smoke = [];
+let t = 0, last = performance.now(), puffT = 0;
+
+//> The sky: a gradient from deep purple at the top to a hot orange glow near the horizon.
+function sky() {
+  const hz = H * 0.5;
+  const gr = g.createLinearGradient(0, 0, 0, hz + 40);
+  gr.addColorStop(0, '#12062a'); gr.addColorStop(0.6, '#5a1745'); gr.addColorStop(1, '#ff6a2b');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (const s of stars) {
+    g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + s.p));
+    g.fillStyle = '#ffe9c9';
+    g.fillRect(s.x * W, s.y * H, s.s, s.s);
+  }
+  g.globalAlpha = 1;
+}
+
+//> The tiny volcano: a dark cone, a glowing crater on top, and lava streaks that pulse like a heartbeat.
+function volcano() {
+  const cx = W / 2, base = H * 0.5, h = Math.min(W, H) * 0.22, w = h * 1.5;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  const glow = g.createRadialGradient(cx, base - h, 4, cx, base - h, w * 1.3);
+  glow.addColorStop(0, 'rgba(255,170,60,' + (0.55 + 0.2 * pulse) + ')');
+  glow.addColorStop(1, 'rgba(255,90,30,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const body = g.createLinearGradient(cx - w, 0, cx + w, 0);
+  body.addColorStop(0, '#2b1220'); body.addColorStop(0.45, '#6b2c33'); body.addColorStop(1, '#1d0b18');
+  g.fillStyle = body;
+  g.beginPath(); g.moveTo(cx - w, base); g.lineTo(cx - w * 0.2, base - h); g.lineTo(cx + w * 0.2, base - h); g.lineTo(cx + w, base); g.closePath(); g.fill();
+  g.fillStyle = '#ffb347';
+  g.beginPath(); g.ellipse(cx, base - h, w * 0.2, h * 0.07, 0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,120,40,' + (0.6 + 0.4 * pulse) + ')'; g.lineWidth = 3; g.lineCap = 'round';
+  for (const o of [-0.1, 0.05, 0.14]) {
+    g.beginPath(); g.moveTo(cx + w * o, base - h + 4); g.quadraticCurveTo(cx + w * o * 2.2, base - h * 0.5, cx + w * o * 3, base - h * 0.1); g.stroke();
+  }
+}
+
+//> Smoke puffs drift up from the crater, grow, and fade. We cap them at 40 so phones stay smooth.
+function puffs(dt) {
+  puffT -= dt;
+  if (puffT < 0 && smoke.length < 40) {
+    puffT = 0.25;
+    smoke.push({x: W / 2 + (Math.random() - 0.5) * 12, y: H * 0.5 - Math.min(W, H) * 0.22, r: 6, a: 0.5, vx: (Math.random() - 0.5) * 12});
+  }
+  for (let i = smoke.length - 1; i >= 0; i--) {
+    const p = smoke[i];
+    p.y -= 30 * dt; p.x += p.vx * dt; p.r += 14 * dt; p.a -= 0.2 * dt;
+    if (p.a <= 0) { smoke.splice(i, 1); continue; }
+    g.fillStyle = 'rgba(70,40,60,' + p.a + ')';
+    g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+  }
+}
+
+//> The ground: a dark rocky slope with a wobbling river of lava along the top edge.
+function ground() {
+  const top = H * 0.5;
+  g.fillStyle = '#1a0a14'; g.fillRect(0, top, W, H - top);
+  g.beginPath(); g.moveTo(0, top + 6);
+  for (let x = 0; x <= W; x += 10) g.lineTo(x, top + 6 + Math.sin(x * 0.05 + t * 2) * 3);
+  g.lineTo(W, top + 20); g.lineTo(0, top + 20); g.closePath();
+  const l = g.createLinearGradient(0, top, 0, top + 20);
+  l.addColorStop(0, '#ffd166'); l.addColorStop(1, '#e8451e');
+  g.fillStyle = l; g.fill();
+}
+
+//> Floating embers rise through the whole scene. This is a particle effect: lots of tiny things, each simple.
+function emberFx(dt) {
+  g.fillStyle = '#ffb347';
+  for (const e of embers) {
+    e.y -= e.v * dt; if (e.y < 0) e.y = 1;
+    g.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(t * 2 + e.p));
+    g.fillRect(e.x * W + Math.sin(t + e.p) * 8, e.y * H, e.s, e.s);
+  }
+  g.globalAlpha = 1;
+}
+
+//> The player's state: how much lava you have, and a squash value that springs back after each tap.
+let lava = 0, power = 1, squash = 0, squashV = 0, started = false, demoT = 0.8, flash = 0;
+const sparks = [], floats = [];
+
+//> One tap. It adds lava, squashes the volcano, sprays lava blobs and spawns a floating +number.
+function tap() {
+  add(power); squashV = 9; flash = 1; shake = Math.max(shake, 0.12); sfx('tap'); checkStage();
+  const cx = W / 2, cy = H * 0.5 - Math.min(W, H) * 0.22;
+  for (let i = 0; i < 10 && sparks.length < 150; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5, v = 180 + Math.random() * 260;
+    sparks.push({x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7 + Math.random() * 0.5, r: 2 + Math.random() * 3});
+  }
+  if (floats.length < 20) floats.push({x: cx + (Math.random() - 0.5) * 60, y: cy - 20, life: 1, txt: '+' + fmt(power)});
+}
+
+//> Big numbers get short names: K thousand, M million, B billion, T trillion, then aa, ab, ac and on.
+function fmt(n) {
+  if (!isFinite(n)) return 'MAX';
+  if (n < 1000) return String(Math.floor(n));
+  const e = Math.floor(Math.log10(n) / 3), idx = e - 5;
+  if (e <= 4) return (n / Math.pow(10, e * 3)).toFixed(2) + ['', 'K', 'M', 'B', 'T'][e];
+  if (idx < 676) return (n / Math.pow(10, e * 3)).toFixed(2) + String.fromCharCode(97 + Math.floor(idx / 26), 97 + idx % 26);
+  return n.toExponential(2);
+}
+
+//> The shop. Each upgrade costs about 15% more every time you buy it, so growth always feels earned.
+const defs = [
+  {n: 'Stronger Tap', d: '+1 lava per tap', cost: 10, tap: 1},
+  {n: 'Pebble Imp', d: '+1 lava per second', cost: 30, ps: 1},
+  {n: 'Molten Fist', d: '+10 lava per tap', cost: 400, tap: 10},
+  {n: 'Magma Vent', d: '+8 lava per second', cost: 250, ps: 8},
+  {n: 'Fire Drake', d: '+50 lava per second', cost: 1500, ps: 50},
+  {n: 'Core Forge', d: '+400 lava per second', cost: 12000, ps: 400},
+  {n: 'Star Furnace', d: '+3K lava per second', cost: 1e5, ps: 3000},
+  {n: 'Titan Heart', d: '+25K lava per second', cost: 1e6, ps: 25000},
+].sort((a, b) => a.cost - b.cost);
+let owned = defs.map(() => 0), life = 0, stage = 0, shake = 0, won = false, scroll = 0, perSec = 0;
+const marks = [25, 100, 500, 2500, 12500, 1e5, 1e6], WIN = 5e6;
+const costOf = i => Math.ceil(defs[i].cost * Math.pow(1.15, owned[i]));
+
+function add(n) { lava += n; life += n; }
+function recalc() {
+  power = 1; perSec = 0;
+  defs.forEach((d, i) => { power += (d.tap || 0) * owned[i]; perSec += (d.ps || 0) * owned[i]; });
+}
+
+//> Reaching a milestone makes the volcano bigger and sets off an eruption with a screen shake.
+function checkStage() {
+  while (stage < marks.length && life >= marks[stage]) {
+    stage++; shake = 1; flash = 1.5; squashV = 14; sfx('erupt');
+    const cx = W / 2, cy = H * 0.5 - Math.min(W, H) * 0.22 * (1 + stage * 0.22);
+    for (let i = 0; i < 70 && sparks.length < 220; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 250 + Math.random() * 500;
+      sparks.push({x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 + Math.random(), r: 3 + Math.random() * 4});
+    }
+  }
+  if (!won && life >= WIN) { won = true; shake = 1.5; }
+}
+
+function restart() {
+  lava = 0; life = 0; stage = 0; won = false; scroll = 0; owned = defs.map(() => 0);
+  recalc(); sparks.length = 0; floats.length = 0;
+}
+
+//> Input: tap the volcano to make lava, tap a shop row to buy it, drag the shop to scroll it.
+const panelTop = () => H * 0.56, rowH = 84;
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!started) { begin(); return; }
+  if (won) { restart(); return; }
+  drag = {y: e.clientY, s: scroll, moved: 0, inPanel: e.clientY > panelTop()};
+  if (!drag.inPanel) tap();
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag || !drag.inPanel) return;
+  drag.moved = Math.max(drag.moved, Math.abs(e.clientY - drag.y));
+  scroll = Math.max(0, Math.min(maxScroll(), drag.s - (e.clientY - drag.y)));
+});
+addEventListener('pointerup', e => {
+  if (drag && drag.inPanel && drag.moved < 10) {
+    const i = Math.floor((e.clientY - panelTop() - 10 + scroll) / rowH);
+    buy(i);
+  }
+  drag = null;
+});
+//> Buying: spend lava, own one more, and the volcano's power is recalculated. Keys 1 to 8 buy rows, B buys the best you can afford.
+function buy(i) {
+  if (won || i < 0 || i >= defs.length || lava < costOf(i)) return;
+  lava -= costOf(i); owned[i]++; recalc(); squashV = 6; flash = 0.6; sfx('buy');
+}
+addEventListener('keydown', e => {
+  if (!started || won || e.repeat) return;
+  if (e.key >= '1' && e.key <= '8') buy(+e.key - 1);
+  else if (e.key === 'b' || e.key === 'B') { for (let i = defs.length - 1; i >= 0; i--) if (lava >= costOf(i)) { buy(i); break; } }
+});
+addEventListener('keydown', e => {
+  if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat) {
+    e.preventDefault();
+    if (!started) begin(); else if (won) restart(); else tap();
+  }
+});
+const maxScroll = () => Math.max(0, defs.length * rowH + 20 + safe.b - (H - panelTop()));
+
+//> A spring: squash is pulled back to zero with a bouncy overshoot, which is what makes a tap feel juicy.
+function physics(dt) {
+  squashV += (-squash * 260 - squashV * 14) * dt;
+  squash += squashV * dt * 0.1;
+  flash = Math.max(0, flash - dt * 5); shake = Math.max(0, shake - dt * 1.5);
+  if (perSec > 0 && !won) { add(perSec * dt); checkStage(); }
+  if (!started) { demoT -= dt; if (demoT < 0) { demoT = 1.1; tap(); } }
+}
+
+//> Sound, built from scratch with WebAudio: oscillators and noise, no audio files. It wakes up on your first tap.
+let ac = null, combo = 0, lastTap = 0;
+function audio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function blip(f1, f2, dur, type, vol, when) {
+  const a = ac, t0 = a.currentTime + (when || 0), o = a.createOscillator(), v = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  v.gain.setValueAtTime(vol, t0); v.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(v); v.connect(a.destination); o.start(t0); o.stop(t0 + dur);
+}
+function rumble(dur, vol) {
+  const a = ac, n = a.sampleRate * dur, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), v = a.createGain();
+  s.buffer = b; f.type = 'lowpass'; f.frequency.value = 400; v.gain.value = vol;
+  s.connect(f); f.connect(v); v.connect(a.destination); s.start();
+}
+function sfx(k) {
+  if (!started || !audio()) return;
+  if (k === 'tap') {
+    combo = t - lastTap < 0.4 ? Math.min(combo + 1, 12) : 0; lastTap = t;
+    blip(220 + combo * 30, 90, 0.14, 'triangle', 0.25); rumble(0.12, 0.12);
+  } else if (k === 'buy') { [520, 660, 880].forEach((f, i) => blip(f, f * 1.01, 0.18, 'square', 0.1, i * 0.07)); }
+  else if (k === 'erupt') { rumble(1.4, 0.5); blip(110, 30, 0.9, 'sawtooth', 0.3); [330, 440, 660, 880].forEach((f, i) => blip(f, f, 0.3, 'triangle', 0.12, 0.2 + i * 0.09)); }
+}
+
+//> Light: the crater and lava river glow, pooling warm orange on the rocks. A dark vignette frames the edges.
+function light() {
+  const cx = W / 2, cy = H * 0.5, ss = 1 + stage * 0.22, r = Math.min(W, H) * (0.5 + 0.12 * stage) + flash * 60;
+  g.globalCompositeOperation = 'lighter';
+  const gl = g.createRadialGradient(cx, cy - Math.min(W, H) * 0.22 * ss, 0, cx, cy - Math.min(W, H) * 0.22 * ss, r);
+  gl.addColorStop(0, 'rgba(255,140,50,' + (0.28 + flash * 0.3) + ')'); gl.addColorStop(1, 'rgba(255,60,20,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  const vg = g.createRadialGradient(cx, H * 0.45, Math.min(W, H) * 0.4, cx, H * 0.45, Math.max(W, H) * 0.8);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,0,20,0.55)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+
+//> Lava blobs fly up, fall under gravity and fade. They glow by adding their light onto the scene.
+function fx(dt) {
+  g.globalCompositeOperation = 'lighter';
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i]; p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.life <= 0) { sparks.splice(i, 1); continue; }
+    const a = Math.min(1, p.life * 2);
+    g.globalAlpha = a * 0.25; g.fillStyle = '#ff6a2b';
+    g.beginPath(); g.arc(p.x, p.y, p.r * 3, 0, 7); g.fill();
+    g.globalAlpha = a; g.fillStyle = p.life > 0.4 ? '#ffd166' : '#ff6a2b';
+    g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.font = '800 26px system-ui, sans-serif'; g.textAlign = 'center';
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i]; f.y -= 70 * dt; f.life -= dt * 1.1;
+    if (f.life <= 0) { floats.splice(i, 1); continue; }
+    g.globalAlpha = f.life; g.fillStyle = '#fff1c9'; g.strokeStyle = '#7a1e12'; g.lineWidth = 4;
+    g.strokeText(f.txt, f.x, f.y); g.fillText(f.txt, f.x, f.y);
+  }
+  g.globalAlpha = 1;
+  g.font = '900 44px system-ui, sans-serif'; g.fillStyle = '#fff1c9'; g.strokeStyle = '#5a1745'; g.lineWidth = 6;
+  const top = 70 + safe.t, s = fmt(lava);
+  g.strokeText(s, W / 2, top); g.fillText(s, W / 2, top);
+  g.font = '700 16px system-ui, sans-serif'; g.fillStyle = '#ffd9a0'; g.lineWidth = 0;
+  g.fillText(fmt(perSec) + ' lava / sec  -  stage ' + (stage + 1) + ' / 8', W / 2, top + 26);
+  shop(); if (won) winScreen();
+  if (!started) title();
+}
+
+//> The title screen: the game's name and how to play. It sits over the demo until you tap, click, or press Space.
+function title() {
+  g.fillStyle = 'rgba(18,6,36,0.62)'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'center'; g.lineJoin = 'round';
+  const y = H * 0.2 + safe.t;
+  g.font = '900 ' + Math.min(64, W * 0.15) + 'px system-ui, sans-serif';
+  const gr = g.createLinearGradient(0, y - 50, 0, y + 10); gr.addColorStop(0, '#fff1c9'); gr.addColorStop(1, '#ff8a2b');
+  g.strokeStyle = '#5a1745'; g.lineWidth = 8; g.strokeText('MAGMA TAP', W / 2, y); g.fillStyle = gr; g.fillText('MAGMA TAP', W / 2, y);
+  g.fillStyle = '#ffe9c9'; g.font = '700 17px system-ui, sans-serif';
+  g.fillText('Tap the volcano to make lava.', W / 2, y + 40);
+  g.fillText('Buy upgrades so it erupts by itself.', W / 2, y + 64);
+  g.fillText('Reach 5 million lava to win.', W / 2, y + 88);
+  g.fillStyle = '#9d7fa8'; g.font = '600 14px system-ui, sans-serif';
+  g.fillText('Touch or Space = tap  -  Keys 1-8 or B = buy  -  Drag shop to scroll', W / 2, y + 116);
+  g.globalAlpha = 0.65 + 0.35 * Math.sin(t * 5); g.fillStyle = '#ffd166'; g.font = '900 24px system-ui, sans-serif';
+  g.fillText('TAP TO START', W / 2, H * 0.5 + 70); g.globalAlpha = 1;
+}
+
+//> Saving: lava and upgrades go into the phone's storage as text, so closing the game loses nothing.
+const safe = {t: 0, b: 0}, KEY = 'magmatap1';
+function measure() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(d); const s = getComputedStyle(d);
+  safe.t = parseFloat(s.paddingTop) || 0; safe.b = parseFloat(s.paddingBottom) || 0; d.remove();
+}
+function save() {
+  if (!started) return;
+  try { localStorage.setItem(KEY, JSON.stringify({l: String(lava), f: String(life), o: owned, w: Date.now()})); } catch (e) {}
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY)); if (!s) return;
+    lava = +s.l; life = +s.f; owned = defs.map((_, i) => Math.max(0, s.o[i] | 0));
+    if (!isFinite(lava) || !isFinite(life)) { lava = 0; life = 0; }
+    recalc(); while (stage < marks.length && life >= marks[stage]) stage++;
+    const away = Math.min(7200, Math.max(0, (Date.now() - s.w) / 1000));
+    if (away > 30 && perSec > 0) add(perSec * away);
+    if (life >= WIN) won = true;
+  } catch (e) {}
+}
+function begin() { restart(); started = true; load(); squashV = 8; sfx('buy'); }
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else last = performance.now(); });
+setInterval(save, 5000);
+measure(); addEventListener('resize', measure);
+
+//> The shop panel: big rows you can scroll. A row glows when you can afford it and dims when you can't.
+function shop() {
+  const pt = panelTop(), pad = Math.max(12, W * 0.04);
+  g.fillStyle = 'rgba(20,6,24,0.92)'; g.fillRect(0, pt - 6, W, H - pt + 6);
+  g.save(); g.beginPath(); g.rect(0, pt, W, H - pt); g.clip();
+  g.textAlign = 'left';
+  defs.forEach((d, i) => {
+    const y = pt + 10 + i * rowH - scroll, c = costOf(i), ok = lava >= c;
+    if (y > H || y + rowH < pt) return;
+    const gr = g.createLinearGradient(0, y, 0, y + rowH - 10);
+    gr.addColorStop(0, ok ? '#ff9a3c' : '#3a1d3a'); gr.addColorStop(1, ok ? '#d9441e' : '#2a1230');
+    g.fillStyle = gr; g.beginPath(); g.roundRect(pad, y, W - pad * 2, rowH - 10, 16); g.fill();
+    g.fillStyle = ok ? '#fff6e0' : '#a58aa8'; g.font = '800 19px system-ui, sans-serif';
+    g.fillText(d.n + (owned[i] ? '  x' + owned[i] : ''), pad + 16, y + 28);
+    g.font = '600 14px system-ui, sans-serif'; g.fillText(d.d, pad + 16, y + 52);
+    g.textAlign = 'right'; g.font = '800 18px system-ui, sans-serif';
+    g.fillText(fmt(c), W - pad - 16, y + 40); g.textAlign = 'left';
+  });
+  g.restore(); g.textAlign = 'center';
+}
+
+//> The win screen: after 5 million lava the volcano is a legend. Tap or press Space to start over instantly.
+function winScreen() {
+  g.fillStyle = 'rgba(20,6,24,0.8)'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ffd166'; g.font = '900 38px system-ui, sans-serif'; g.fillText('VOLCANO LEGEND', W / 2, H * 0.4);
+  g.fillStyle = '#fff1c9'; g.font = '700 18px system-ui, sans-serif';
+  g.fillText(fmt(life) + ' lava made', W / 2, H * 0.4 + 36);
+  g.fillText('Tap or press Space to restart', W / 2, H * 0.4 + 70);
+}
+
+//> This runs 60 times a second. It's called the game loop, and every game has one.
+function frame(now) {
+  requestAnimationFrame(frame);
+  try {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
+    physics(dt);
+    sky();
+    g.save(); g.translate((Math.random() - 0.5) * shake * 14, (Math.random() - 0.5) * shake * 14);
+    const ss = 1 + stage * 0.22;
+    g.save(); g.translate(W / 2, H * 0.5); g.scale(ss * (1 + squash * 0.5), ss * (1 - squash * 0.6)); g.translate(-W / 2, -H * 0.5);
+    volcano(); g.restore();
+    if (flash > 0) { g.fillStyle = 'rgba(255,200,100,' + flash * 0.18 + ')'; g.fillRect(0, 0, W, H); }
+    puffs(dt); ground(); emberFx(dt); light(); g.restore(); fx(dt);
+  } catch (e) { console.error(e); }
+}
+requestAnimationFrame(frame);
+
+window.rage = { get started() { return started; }, get over() { return won; }, get score() { return Math.floor(life); } };
+</script>
+</body>
+</html>

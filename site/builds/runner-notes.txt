@@ -1,0 +1,1 @@
+Rooftop Robot. 320 s, 9 turns. Works first time: neon skyline, robot runs, score counts. First seconds are flat roof (gentle start). No follow-up.

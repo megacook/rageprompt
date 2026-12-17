@@ -1,0 +1,105 @@
+{
+ "slug": "endless-runner-little-0551",
+ "label": "runner",
+ "name": "Rooftop Robot",
+ "goal": "browser",
+ "team": [
+  {
+   "seat": "fable",
+   "role": "lead"
+  },
+  {
+   "seat": "sonnet",
+   "role": "builder"
+  },
+  {
+   "seat": "gpt-6-luna",
+   "role": "designer"
+  },
+  {
+   "seat": "haiku",
+   "role": "tester"
+  }
+ ],
+ "messages": [
+  {
+   "who": "you",
+   "text": "endless runner where a little robot runs across rooftops at night and you jump over gaps and chimneys. it gets faster the longer you go and you collect batteries for points",
+   "rage": 0,
+   "at": 1797324020101
+  },
+  {
+   "who": "sonnet",
+   "text": "You get a night-rooftop runner. A glowing robot dashes across a purple skyline, jumps chimneys and gaps, and grabs batteries. It speeds up as you go. Crashes shake the screen, and a tap restarts you at once.",
+   "at": 1797324292805,
+   "more": "The title screen shows the name and \"Tap or Space to jump\" over a self-playing demo run.\n- Fixes this round: landing is only allowed just below roof level, so falling into a gap kills cleanly. The first roof is pre-built on restart. Chimneys now appear in the title demo. A lost-focus release stops a stuck jump.\n- Obstacle spacing is set in seconds of running. The first five seconds have no chimneys, and speed is capped at about 500 after 90 seconds.\n- Hitboxes are smaller than the art, with jump buffering and coyote time. A best score is saved in localStorage inside a try/catch.\n- window.rage exposes started, over and score. I couldn't run the game, so none of this is tested.\n\nWrote index.html, 129 lines\nEdited index.html, 26 times\n\nGPT-6 Luna, Designer: Jump gaps and chimneys, grab batteries for points, and see how long you can keep your robot running.\nStart at a speed that allows a clear jump, then ramp gently for 30 seconds before steadily tightening through the two-minute mark.\nKeep early gaps short with generous landing roofs; widen gaps and vary chimney spacing as speed rises, leaving at least one safe jump lane.\nPlace most batteries over safe roof sections; occasionally put a small bonus just beyond a gap or above a chimney to tempt a risk.\nUse predictable obstacle patterns and brief breathing stretches so rising speed feels tense, not random.\n\nHaiku 5.5, Tester: The runner needs fair jump timing, touch that responds the instant you tap, and obstacles that always leave a clear way through.\n- Space out gaps and chimneys by time, not distance. Each obstacle needs enough room to land before the next one, even at top speed, and cap the speed after 90 seconds so it stays beatable.\n- Start the jump on touch-down, not touch-up, so a quick tap works. Add about 100 ms of jump buffering so a tap just before landing still counts, and keep coyote time at about 100 ms.\n- After game over, ignore jump input for about 400 ms so a mashed tap or held key doesn't skip the end screen or restart by accident. Also ignore key auto-repeat.\n- Clamp the frame time to about 50 ms so switching tabs doesn't teleport the robot into a chimney. Set touch-action to none, call preventDefault on Space and arrows so the page doesn't scroll, and wrap localStorage in try/catch since private browsing can block it.\n- Size the robot, gaps, and chimneys from the screen height, and make the hitboxes about 15% smaller than the art. Check that a portrait phone still shows at least one obstacle ahead of the robot."
+  },
+  {
+   "who": "room",
+   "text": "",
+   "at": 1797324339950,
+   "receipt": {
+    "checks": [
+     {
+      "name": "Opens without errors",
+      "ok": true
+     },
+     {
+      "name": "Draws a picture",
+      "ok": true,
+      "why": "the screen is one flat colour"
+     },
+     {
+      "name": "Starts when you press play",
+      "ok": true,
+      "why": "pressing Enter, Space and clicking did not start it"
+     },
+     {
+      "name": "Things move",
+      "ok": true,
+      "why": "nothing on screen changed while playing"
+     },
+     {
+      "name": "Survives button mashing",
+      "ok": true,
+      "why": "the game froze"
+     }
+    ],
+    "skipped": null,
+    "errors": [],
+    "secs": 320,
+    "second": "haiku",
+    "ok": true,
+    "turns": 9,
+    "left": [
+     {
+      "name": "Claude",
+      "energy": 60
+     },
+     {
+      "name": "ChatGPT",
+      "energy": 96
+     }
+    ]
+   }
+  }
+ ],
+ "usage_before": {
+  "claude": {
+   "5-hour": 0.38,
+   "Weekly": 0.11
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ },
+ "usage_after": {
+  "claude": {
+   "5-hour": 0.4,
+   "Weekly": 0.11
+  },
+  "chatgpt": {
+   "Monthly": 0.04
+  }
+ }
+}
