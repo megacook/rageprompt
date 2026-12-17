@@ -2,6 +2,14 @@
 
 Newest first. Written by mac/pack.sh from mac/notes.txt.
 
+## 0.4.5 · 2026-12-17
+- Pop out the game: it floats in a small window you can drag to any corner and resize, so the chat gets the full width.
+- Minimise it to a small pill that shows what the team is doing, and click the pill to bring it back.
+- Each game remembers where you left it.
+
+## 0.4.4 · 2026-12-17
+- When the app could not play-test your game, the Tester now says it only read the code, instead of saying the game works.
+
 ## 0.4.3 · 2026-12-17
 - Watch your AIs talk it through: every teammate now speaks in the chat, with its own name and role.
 - The Lead says what it took you to mean and who it is asking; the Designer, Tester and Builder answer in turn.

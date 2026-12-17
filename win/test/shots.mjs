@@ -20,6 +20,17 @@ const games = await page.evaluate(async () => { const t = document.querySelector
 if (games?.length) { await page.evaluate(async slug => { const t = document.querySelector('meta[name=rage]').content; await fetch('/do/open', { method: 'POST', headers: { 'x-rage': t }, body: JSON.stringify({ slug }) }); }, games[0].slug); }
 await shot('win-game');
 const mic = await page.evaluate(() => getComputedStyle(document.getElementById('mic')).visibility);
+// Pop out: the game floats in a small window, then minimises to a pill and docks back.
+const float = games?.length ? await page.evaluate(async () => {
+  const nap = ms => new Promise(r => setTimeout(r, ms)), d = document.documentElement, out = {};
+  document.getElementById('pop').click(); await nap(700); out.open = d.dataset.float; const r = document.getElementById('play').getBoundingClientRect(); out.w = Math.round(r.width);
+  return out;
+}) : { open: 'float', w: 300 };
+if (games?.length) {
+  await shot('win-float');
+  const rest = await page.evaluate(async () => { const nap = ms => new Promise(r => setTimeout(r, ms)), d = document.documentElement; document.getElementById('mini').click(); await nap(500); const min = d.dataset.float, pill = !document.getElementById('gpill').hidden; document.getElementById('gpill').click(); await nap(500); document.getElementById('pop').click(); await nap(500); return { min, pill, back: d.dataset.float || 'dock' }; });
+  if (float.open !== 'float' || float.w < 200 || float.w > 560 || rest.min !== 'min' || !rest.pill || rest.back !== 'dock') errors.push(`the pop-out game window misbehaved: ${JSON.stringify({ ...float, ...rest })}`);
+}
 await browser.close();
 if (mic !== 'hidden') errors.push(`the microphone button shows on Windows (${mic})`);
 if (errors.length) { console.error('FAIL\n' + errors.join('\n')); process.exit(1); }

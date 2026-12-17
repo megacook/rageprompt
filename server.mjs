@@ -487,7 +487,11 @@ async function yell({ text, rage, said, m: queued }) {
     const c = await turn(critic, { role: 'tester', prompt: `The player asked: ${text}\n\n${friend(r.who)} says: ${a.text}\n\nWhat happened when the app ran it:\n${errorText(test) || (test.skipped ? `The app could not run it this time (${test.skipped}). You only read the code, so say that, and never say it plays or works.` : 'It loaded and ran with no errors.')}${seen ? `\n\nA screenshot of the game exactly as the player sees it, at ${seen.size?.join(' by ') || 'play'} pixels, a moment into play: ${seen.file}\nLook at it. Anything cut off, overlapping, unreadable, off-screen or plainly broken in the picture is a FIX, as is a picture that doesn't match what the Builder says.` : ''}`, system: CHECKER + (GOALS[g.goal] || ''), cwd: dir(g.slug), addDir: seen?.dir, readOnly: true, effort: 'low', on: live(critic), signal: room.busy.stop.signal });
     if (c.ok) {
       const line = c.text.match(/SAY:\s*(.+)/)?.[1]; reviewed = { who: c.who, say: line ? clean(line) : '', fix: /VERDICT:\s*FIX/.test(c.text), notes: c.text.split(/VERDICT:.*\n?/)[1]?.trim() || '' };
-      if (line) await say(c.who, clean(line), { role: 'tester', verdict: reviewed.fix ? 'fix' : 'ok', more: reviewed.fix ? clean(reviewed.notes) : '' }); // the Tester reports back either way
+      // The Tester reports back either way. When the app couldn't run the game, the Tester only read the code: a model
+      // still tends to say "it plays cleanly", so its happy line is replaced by a plain one, and the tag says what it did.
+      const blind = !!test.skipped && !errorText(test);
+      if (blind && !reviewed.fix) await say(c.who, 'The app couldn’t run it this time, so I only read the code. Nothing in it looks wrong to me. Play it to be sure.', { role: 'tester', verdict: 'read' });
+      else if (line) await say(c.who, clean(line), { role: 'tester', verdict: reviewed.fix ? 'fix' : 'ok', more: reviewed.fix ? clean(reviewed.notes) : '' });
     }
   }
   for (let n = 0; (n < 2 || room.notes.length) && n < 6 && !stopped(); n++) {

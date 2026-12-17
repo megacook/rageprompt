@@ -1,3 +1,3 @@
-Watch your AIs talk it through: every teammate now speaks in the chat, with its own name and role.
-The Lead says what it took you to mean and who it is asking; the Designer, Tester and Builder answer in turn.
-The technical part of each reply folds away under Details.
+Pop out the game: it floats in a small window you can drag to any corner and resize, so the chat gets the full width.
+Minimise it to a small pill that shows what the team is doing, and click the pill to bring it back.
+Each game remembers where you left it.

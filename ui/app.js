@@ -191,7 +191,7 @@ function drawTable() {
   fuel(S.accounts);
   const t = myTeam(), seats = [...new Set(t.map(m => m.seat))];
   const lost = id => !S.accounts.find(a => a.id === S.seats[id]?.account)?.signedIn;
-  $('team').replaceChildren(...seats.map(id => { const f = aiFace(id, tint(id), 16); if (lost(id)) f.classList.add('lost'); return f; }), seats.length ? `Team of ${seats.length}` : 'Team');
+  $('team').replaceChildren(...seats.map(id => { const f = aiFace(id, tint(id), 16); if (lost(id)) f.classList.add('lost'); return f; }), h('span', { className: 'tlabel', textContent: seats.length ? `Team of ${seats.length}` : 'Team' })); $('team').ariaLabel = seats.length ? `Team of ${seats.length}` : 'Team'; // the words hide when the row is narrow; the faces stay
   $('team').title = t.map(m => `${roleName(m.role)}: ${name(m.seat)}${lost(m.seat) ? ' (reconnect ' + (S.accounts.find(a => a.id === S.seats[m.seat]?.account)?.name || 'it') + ')' : ''}`).join('\n');
   const b = S.busy, l = $('live'); l.hidden = !b;
   if (b) { l.replaceChildren(aiFace(b.who, tint(b.who), 16), `${name(b.who)} · ${b.act || JOB[b.phase] || 'Working'}`); }
@@ -297,16 +297,22 @@ function threadHead(g) {
 let orient = 'portrait';
 const PHONE = { portrait: [390, 844], landscape: [844, 390] };
 // Phone mode is its own layout: the controls and the build status live in a dock under the phone, never over the game.
-const DOCKED = ['strip', 'broke', 'orient', 'restart', 'full'], home0 = {};
+const DOCKED = ['strip', 'broke', 'orient', 'restart', 'full', 'pop'], home0 = {};
+let docked = false;
 function device() {
-  const on = S?.game?.goal === 'phone' && !phone.matches, was = !!root.dataset.device;
-  if (on) root.dataset.device = orient; else delete root.dataset.device; $('orient').hidden = !on; $('dock').hidden = !on;
-  if (on && !was) { const tools = h('div', { className: 'dtools' }); DOCKED.forEach(id => { const e = $(id); home0[id] ??= [e.parentNode, e.nextSibling]; }); $('dock').replaceChildren($('strip'), $('broke'), tools); tools.append($('orient'), $('restart'), $('full')); }
-  if (!on && was) DOCKED.slice().reverse().forEach(id => { const [p, n] = home0[id]; p.insertBefore($(id), n && n.parentNode === p ? n : null); });
-  fit();
+  floatApply(); // a floating game keeps its controls in its own small bar, never in the dock under the phone
+  const on = S?.game?.goal === 'phone' && !phone.matches, dockOn = on && !root.dataset.float, was = docked;
+  if (on) root.dataset.device = orient; else delete root.dataset.device; $('orient').hidden = !on; $('dock').hidden = !dockOn;
+  if (dockOn && !was) { const tools = h('div', { className: 'dtools' }); DOCKED.forEach(id => { const e = $(id); home0[id] ??= [e.parentNode, e.nextSibling]; }); $('dock').replaceChildren($('strip'), $('broke'), tools); tools.append($('orient'), $('restart'), $('full'), $('pop')); }
+  if (!dockOn && was) DOCKED.slice().reverse().forEach(id => { const [p, n] = home0[id]; p.insertBefore($(id), n && n.parentNode === p ? n : null); });
+  docked = dockOn; fit(); if (root.dataset.float) place();
 }
 function fit() { // the iframe keeps its real phone size; only its picture is scaled
   if (!root.dataset.device) return;
+  if (root.dataset.float) { // floating: the phone fills the small window
+    const [w, hgt] = PHONE[orient], st = document.querySelector('.stage'), sw = parseFloat($('play').style.getPropertyValue('--fw')) || st.clientWidth, sh = (parseFloat($('play').style.getPropertyValue('--fh')) || st.clientHeight + FL.BAR) - FL.BAR;
+    root.style.setProperty('--fit', Math.min((sh - 20) / hgt, (sw - 20) / w).toFixed(4)); return;
+  }
   const [w, hgt] = PHONE[orient], main = document.querySelector('main').clientWidth, st = document.querySelector('.stage');
   const room = orient === 'portrait' ? null : Math.round(main * .62);
   const sh = st.clientHeight || innerHeight - 140, s = Math.min(2, (sh - 40) / hgt, room ? (room - 32) / w : 2, ((main - 360) * .5 - 48) / w);
@@ -367,6 +373,7 @@ function stage() {
   const g = S.game, b = S.busy, rbx = g?.goal === 'roblox', first = g && !g.ready && !rbx;
   const home = first ? $('making') : $('watch'); if ($('bench').parentNode !== home) home.append($('bench')); $('tcode').hidden = first || !bench.any(); $('peek').hidden = first || !bench.any(); bench.busy(b ? b.phase : null);
   $('making').hidden = !(first && b); if (!first || !b) peek.clear(); $('making').classList.toggle('seen', peek.on()); $('strip').hidden = !b; Lines.build(!!b); Lines.over(first ? document.querySelector('.stage') : $('talk'), !first); Lines.tone(b ? tint(b.who) : null); $('making').style.setProperty('--done', Math.min(1, (b?.lines || 0) / 700)); if (g?.ready) root.dataset.live = 1; else delete root.dataset.live;
+  const pill = $('gpill'); pill.classList.toggle('busy', !!b); pill.lastChild.textContent = b ? `${{ plan: 'Planning', think: 'Talking', talk: 'Thinking', build: 'Building', fix: 'Fixing', test: 'Testing', check: 'Checking', cover: 'Cover', shoot: 'Cover' }[b.phase] || 'Working'} · ${(s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)(Math.round((Date.now() - b.since) / 1000))}` : 'Game';
   studioView(g, b, rbx); $('coverb').hidden = !(g?.ready && !rbx); $('coverb').disabled = false; $('coverb').removeAttribute('title'); if (onPane === 'cover') coverView();
   if (!b) return;
   const n = name(b.who), secs = Math.round((Date.now() - b.since) / 1000), time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -376,6 +383,76 @@ function stage() {
   $('mlines').textContent = b.lines ? `${ROUND[b.round] || 'Getting started'} · ${b.lines} lines` : b.act === 'Planning' ? 'Planning it out. The first build usually takes 5 to 10 minutes' : 'The first build usually takes 5 to 10 minutes. Keep chatting while they work';
 }
 setInterval(() => S?.busy && stage(), 1000);
+
+/* ---------- The game in a small floating window, picture in picture ---------- */
+// Pop out: the game floats over the app and the chat takes the full width. Drag it by its bar and it settles in the
+// nearest corner; resize it from its inner corner; minimise it to a pill. Remembered per game on this computer.
+// Below 900 px wide the normal layout stays.
+const FL = { MIN: 280, MAX: 560, M: 16, BAR: 38, W: 380, PHONE_MIN: 200, PHONE_W: 300 }; // a phone game is tall, so it starts slimmer
+const minW = () => root.dataset.device ? FL.PHONE_MIN : FL.MIN;
+let fl = null, flSlug;
+const flKey = () => 'rp-float-' + flSlug;
+function flSave() { try { localStorage.setItem(flKey(), JSON.stringify(fl)); } catch {} }
+const floating = () => root.dataset.float === 'float';
+function floatApply() {
+  const slug = root.dataset.view === 'room' && S?.game ? S.game.slug : null;
+  if (slug !== flSlug) { flSlug = slug; fl = null; if (slug) try { fl = JSON.parse(localStorage.getItem(flKey()) || 'null'); } catch {} }
+  const on = !!(slug && fl && fl.mode !== 'dock' && innerWidth >= 900);
+  if (on) root.dataset.float = fl.mode; else delete root.dataset.float;
+  $('pop').setAttribute('aria-pressed', String(on)); $('pop').title = on ? 'Dock back' : 'Pop out'; $('pop').ariaLabel = on ? 'Put the game back beside the chat' : 'Pop out the game';
+  $('gpill').hidden = !(on && fl.mode === 'min');
+}
+const ratio = () => root.dataset.device ? PHONE[orient][1] / PHONE[orient][0] : 10 / 16;
+// Where it may go: inside the game area, under the chat's header, and never over the box you type in.
+function place(x, y) {
+  if (!root.dataset.float || !fl) return;
+  const m = document.querySelector('main').getBoundingClientRect(), b = { l: m.left + FL.M, r: m.right - FL.M, t: m.top + 54, b: m.bottom - FL.M };
+  // The chat keeps clear of the window's side, so nothing in it hides underneath (a pill takes no room).
+  const side = fl.corner?.includes('l') ? 'l' : 'r', keep = floating() ? Math.round(Math.max(minW(), Math.min(FL.MAX, fl.w || FL.W))) + FL.M : 0;
+  root.style.setProperty('--fkl', (side === 'l' ? keep : 0) + 'px'); root.style.setProperty('--fkr', (side === 'r' ? keep : 0) + 'px');
+  const c = $('yell').getBoundingClientRect(), over = (L, w) => c.height && L < c.right && L + w > c.left; // the box you type in
+  let w = Math.round(Math.max(minW(), Math.min(FL.MAX, fl.w || FL.W, b.r - b.l))), h = Math.round(w * ratio() + FL.BAR);
+  const room = (L, w) => (over(L, w) ? c.top - FL.M : b.b) - b.t; // the height it may take without covering the composer
+  const at = w => x == null ? (fl.corner?.includes('l') ? b.l : b.r - w) : Math.max(b.l, Math.min(b.r - w, x));
+  if (h > room(at(w), w)) { h = room(at(w), w); if (root.dataset.device) w = Math.max(200, Math.round((h - FL.BAR - 20) / ratio() + 20)); } // a tall phone: shorter, and slimmer to match
+  let L = at(w), T;
+  if (x == null) T = fl.corner?.includes('t') ? b.t : (over(L, w) ? c.top - FL.M : b.b) - h;
+  else T = Math.max(b.t, Math.min(b.b - h, y));
+  if (over(L, w) && T + h > c.top - FL.M) T = Math.max(b.t, c.top - FL.M - h); // nudge it up off the composer
+  if (floating() && w + FL.M !== keep) root.style.setProperty(side === 'l' ? '--fkl' : '--fkr', w + FL.M + 'px'); // a slimmed phone needs less room
+  const p = $('play'); p.style.setProperty('--fx', L + 'px'); p.style.setProperty('--fy', T + 'px'); p.style.setProperty('--fw', w + 'px'); p.style.setProperty('--fh', h + 'px'); p.dataset.corner = fl.corner || 'br';
+  const g = $('gpill'), pw = g.offsetWidth || 140; g.style.left = (fl.corner?.includes('l') ? b.l : b.r - pw) + 'px'; g.style.top = (fl.corner?.includes('t') ? b.t : Math.min(b.b, c.height && c.left < b.r && c.right > b.r - pw ? c.top - FL.M : b.b) - 34) + 'px';
+  fit();
+}
+function setFloat(mode) { fl = { corner: 'br', w: S?.game?.goal === 'phone' ? FL.PHONE_W : FL.W, ...(fl || {}), mode }; flSave(); device(); if (mode === 'float') frame.focus(); }
+$('pop').onclick = () => setFloat(root.dataset.float ? 'dock' : 'float');
+$('mini').onclick = () => setFloat('min');
+$('gpill').onclick = () => setFloat('float');
+// Drag by the bar; let go and it settles in the nearest corner. A plain click on the bar hands the keys to the game.
+$('play').querySelector('header').addEventListener('pointerdown', e => {
+  if (!floating() || e.button !== 0 || e.target.closest('button')) return;
+  const p = $('play'), r = p.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top, x0 = e.clientX, y0 = e.clientY; let moved = false;
+  e.currentTarget.setPointerCapture(e.pointerId); p.classList.add('drag');
+  const move = ev => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) moved = true; if (moved) place(ev.clientX - ox, ev.clientY - oy); };
+  const up = ev => {
+    p.classList.remove('drag'); removeEventListener('pointerup', up, true); p.querySelector('header').removeEventListener('pointermove', move);
+    if (!moved) { frame.focus(); return; }
+    const q = p.getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect();
+    fl.corner = (q.top + q.height / 2 < m.top + m.height / 2 ? 't' : 'b') + (q.left + q.width / 2 < m.left + m.width / 2 ? 'l' : 'r'); flSave(); place();
+  };
+  p.querySelector('header').addEventListener('pointermove', move); addEventListener('pointerup', up, true);
+});
+// Resize from the corner that faces the middle; the other corner stays put.
+$('grip').addEventListener('pointerdown', e => {
+  if (!floating()) return; e.preventDefault(); e.stopPropagation();
+  const p = $('play'), w0 = p.getBoundingClientRect().width, x0 = e.clientX, right = !(fl.corner || 'br').includes('l');
+  $('grip').setPointerCapture(e.pointerId); p.classList.add('drag');
+  const move = ev => { fl.w = Math.max(minW(), Math.min(FL.MAX, w0 + (right ? x0 - ev.clientX : ev.clientX - x0))); place(); };
+  const up = () => { $('grip').removeEventListener('pointermove', move); $('grip').removeEventListener('pointerup', up); p.classList.remove('drag'); flSave(); };
+  $('grip').addEventListener('pointermove', move); $('grip').addEventListener('pointerup', up);
+});
+addEventListener('resize', () => device());
+new ResizeObserver(() => root.dataset.float && place()).observe($('yell'));
 $('restart').onclick = () => { load(); frame.focus(); };
 $('full').onclick = () => { document.querySelector('.stage').requestFullscreen?.(); frame.focus(); };
 $('stop').onclick = () => go('stop');
@@ -418,7 +495,7 @@ function bit(m) {
   if (m.who === 'you') { const e = h('div', { className: 'm you' }, h('p', { textContent: m.text }), m.wait ? waiting(m) : null); e.dataset.at = m.at; e.style.setProperty('--r', m.rage || 0); return e; }
   if (m.who === 'room') return h('div', { className: 'm room-says' }, h('p', { textContent: m.text }));
   const b = h('b', { textContent: name(m.who) }), [line, rest] = m.cover ? [plainCover(m.text, S.game), ''] : brief(m.text), more = [rest, m.more].filter(Boolean).join('\n\n'); b.style.setProperty('--c', tint(m.who));
-  const e = h('div', { className: 'm ai' + (m.role ? ' r-' + m.role : '') }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, roleTag(m.role), m.verdict ? (keysOnly(m) ? h('span', { className: 'tag quiet', textContent: 'Note' }) : h('span', { className: 'tag', textContent: m.verdict === 'fix' ? 'Wants a fix' : 'Happy with it' })) : null), h('p', { className: 'say', textContent: line }), m.handoff?.length ? handoff(m.handoff) : null, more ? fold('Details', h('p', { className: 'techy', textContent: more })) : null, m.tool && !m.tool.off ? powerup(m.tool) : null, m.cover ? coverCard(m) : null); e.dataset.ai = m.at; return e;
+  const e = h('div', { className: 'm ai' + (m.role ? ' r-' + m.role : '') }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, roleTag(m.role), m.verdict ? (keysOnly(m) ? h('span', { className: 'tag quiet', textContent: 'Note' }) : h('span', { className: 'tag', textContent: m.verdict === 'fix' ? 'Wants a fix' : m.verdict === 'read' ? 'Only read the code' : 'Happy with it' })) : null), h('p', { className: 'say', textContent: line }), m.handoff?.length ? handoff(m.handoff) : null, more ? fold('Details', h('p', { className: 'techy', textContent: more })) : null, m.tool && !m.tool.off ? powerup(m.tool) : null, m.cover ? coverCard(m) : null); e.dataset.ai = m.at; return e;
 }
 // A cover in the chat: both shapes, Keep, or say what to change for another pass.
 // Older cover replies talked about files; the player only ever sees plain sentences about the picture.

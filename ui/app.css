@@ -633,3 +633,45 @@ html:not([data-side=thin]) #helpb svg { display: block; }
 .m.ai .handoff li { display: grid; grid-template-columns: 12px 1fr; gap: 8px; align-items: start; color: var(--dim); font-size: 13px; line-height: 1.45; }
 .m.ai .handoff li .px { margin-top: 3px; }
 .m.ai .handoff b { color: var(--ink); font-weight: 500; }
+
+/* ---------- The game in a small floating window (Pop out) ---------- */
+#pop .pin { fill: currentColor; stroke: none; opacity: .45; } #pop[aria-pressed=true] .pin { opacity: 1; }
+#mini, #grip { display: none; }
+[data-view=room][data-float] #talk { flex: 1; width: auto; }
+[data-view=room][data-float] :is(#log, #live, #yell) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+[data-view=room][data-float] #play {
+  position: fixed; z-index: 40; left: var(--fx); top: var(--fy); width: var(--fw) !important; height: var(--fh); flex: none; padding: 0 !important;
+  background: #17191a; border-radius: 12px; overflow: hidden; container-type: inline-size;
+  box-shadow: 0 0 0 1px #ffffff17, 0 18px 48px #00000080, 0 2px 8px #00000059;
+  transition: left .22s var(--ease), top .22s var(--ease), width .18s var(--ease), height .18s var(--ease), opacity .18s ease;
+}
+[data-view=room][data-float] #play.drag { transition: none; } [data-float] #play.drag .stage { pointer-events: none; }
+[data-view=room][data-float] #play > header { height: 38px; padding: 0 5px 0 6px; gap: 2px; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+[data-float] #play.drag > header { cursor: grabbing; }
+[data-float] #play > header .ico { width: 28px; height: 28px; }
+[data-float] #play > header .tabs { padding: 2px; } [data-float] #play > header .tabs button { padding: 2px 9px; font-size: 12.5px; }
+[data-float] #play > header :is(#tcode, #coverb) { display: none; }
+[data-float=float] #mini { display: grid; place-items: center; }
+[data-view=room][data-float] .stage { border-radius: 0 0 12px 12px; box-shadow: none; flex: 1; min-height: 0; }
+[data-float] #dock { display: none; }
+@container (max-width: 330px) { #full { display: none; } }
+/* Resize from the inner corner: a faint corner mark that brightens on hover */
+[data-float=float] #grip { display: block; position: absolute; z-index: 5; width: 18px; height: 18px; }
+[data-float=float] #grip::after { content: ""; position: absolute; inset: 4px; border: 0 solid #ffffff38; transition: border-color .15s; }
+[data-float=float] #grip:hover::after, [data-float] #play.drag #grip::after { border-color: #ffffff8c; }
+[data-corner=br] #grip { left: 0; top: 0; cursor: nwse-resize; } [data-corner=br] #grip::after { border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 4px; }
+[data-corner=bl] #grip { right: 0; top: 0; cursor: nesw-resize; } [data-corner=bl] #grip::after { border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 4px; }
+[data-corner=tr] #grip { left: 0; bottom: 0; cursor: nesw-resize; } [data-corner=tr] #grip::after { border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 4px; }
+[data-corner=tl] #grip { right: 0; bottom: 0; cursor: nwse-resize; } [data-corner=tl] #grip::after { border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 4px; }
+/* Minimised: the window hides (the game stays loaded) and a small pill sits in its corner */
+[data-view=room][data-float=min] #play { opacity: 0; visibility: hidden; pointer-events: none; }
+#gpill { position: fixed; z-index: 40; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 12px; border-radius: 17px; background: #1f2122; color: var(--ink); font-size: 13px; white-space: nowrap; box-shadow: 0 0 0 1px #ffffff17, 0 10px 28px #00000073; transition: background .15s; }
+#gpill[hidden] { display: none; } #gpill:hover { background: #292c2e; }
+#gpill i { width: 7px; height: 7px; border-radius: 50%; background: #8a8f94; } #gpill.busy i { background: #e8eaec; animation: beat 1.6s ease-in-out infinite; }
+#gpill span { font-variant-numeric: tabular-nums; }
+@media (max-width: 899px) { #pop, #mini, #gpill, #grip { display: none !important; } } /* narrow windows keep the normal layout */
+[data-view=room][data-float] #talk { padding-left: calc(12px + var(--fkl, 0px)); padding-right: calc(12px + var(--fkr, 0px)); transition: padding .22s var(--ease); }
+[data-view=room][data-float] #play:is([data-corner=br]) > header { padding-left: 16px; } [data-view=room][data-float] #play:is([data-corner=bl]) > header { padding-right: 14px; } /* room for the resize mark */
+/* The composer's button row: when it is narrow, "Team of 4" hides and the faces stay, so nothing runs into the mic. */
+#yell .tools { container-type: inline-size; } #team { min-width: 0; overflow: hidden; }
+@container (max-width: 250px) { #team .tlabel { display: none; } }
