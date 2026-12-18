@@ -573,7 +573,7 @@ function coverView() {
     h('p', { className: 'clead', textContent: fixing ? 'Fixing the open problem first, then making your cover…' : b.phase === 'shoot' ? 'Photographing your cover…' : 'Making your cover…' }),
     h('p', { className: 'cnote', textContent: `${name(b.who)} is on it.` }), btn('Cancel', 'ghost', () => go('stop')));
   else if (!show) body = h('div', { className: 'cempty' }, h('p', { className: 'clead', textContent: 'Your game’s cover shows in the Library and when you share it.' }),
-    btn(g.openFixes ? 'Fix and make a cover' : 'Make a cover', 'pill main', start), g.openFixes ? fixNote : h('p', { className: 'cnote', textContent: 'Uses one AI turn, about 1 min.' }));
+    btn(g.openFixes ? 'Fix and make a cover' : 'Make a cover', 'pill main', start), g.openFixes ? fixNote : h('p', { className: 'cnote', textContent: 'Uses one AI turn, about 1 min. You can also ask for one in the chat.' }));
   else {
     const isKept = show === kept, others = props.filter(m => m !== show).reverse();
     body = h('div', { className: 'cfull' }, pair(show.cover, true),
@@ -790,7 +790,7 @@ async function home(force) {
   if (!lib) libP.then(() => home(true)); // first run: Home shows at once, and the Library joins it when it has downloaded
   const mine = (r?.games || []).filter(g => !g.archived), byId = Object.fromEntries((lib?.games || []).map(x => [x.slug, x]));
   const yours = g => {
-    const pic = g.cover?.wide || g.thumb, art = h('div', { className: 'hart' }), now = g.slug === S.building;
+    const pic = g.cover?.wide, art = h('div', { className: 'hart' }), now = g.slug === S.building;
     if (pic) art.style.backgroundImage = `url("/thumb/${pic}")`; else { const f = g.face || guess(g.name + ' ' + g.slug.replace(/-/g, ' ')); art.classList.add('blank'); art.style.setProperty('--c', f.colour); art.append(gameFace({ ...g, face: f }, 64)); }
     const b = h('button', { type: 'button', className: 'hcard' + (now ? ' building' : ''), onclick: () => go('open', { slug: g.slug }) }, art,
       h('span', { className: 'hmeta' }, h('b', { textContent: g.name }), h('small', {}, now ? h('i', { className: 'beat', ariaHidden: 'true' }) : '', now ? 'Building now' : `Edited ${ago(g.at).replace(/^J/, 'j')}`)));

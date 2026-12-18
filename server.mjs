@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ask, SEATS, ALIASES, COMPANIES, planRefused, checkAccounts, publicAccounts, account, usable, signIn, usageSnapshot, restoreUsage, readChatGPTUsage, readBalance, stopAll } from './ais.mjs';
 import { saveKey, removeKey, KEY_SHAPE } from './keys.mjs';
 import { checkTools, publicTools, toolRules, askedAssets, stripAssets, makeAssets, DEFAULT_BUDGET, toolReady } from './tools.mjs';
-import { ROUNDS, BUILDER, CHECKER, TALKER, GOALS, TOOLS, TIDIER, ROLES, LEAD, HELPER, ROBLOX_BUILDER, ROBLOX_ROUNDS, ROBLOX_CHECKER, COVER, PHONE_CHECK } from './rules.mjs';
+import { ROUNDS, BUILDER, CHECKER, TALKER, GOALS, TOOLS, TIDIER, ROLES, LEAD, HELPER, ROBLOX_BUILDER, ROBLOX_ROUNDS, ROBLOX_CHECKER, COVER, PHONE_CHECK, coverAsk } from './rules.mjs';
 import { studio, playtest, mirror } from './roblox/studio.mjs';
 import { canHear, listen } from './voice/ears.mjs';
 import { library } from './library.mjs';
@@ -332,9 +332,10 @@ async function makeCover(q) {
   const g = W(), who = holds('artist').find(usable) || holds('lead').find(usable) || pickBuilder();
   if (!who) { await say('room', 'Nobody on this team can make a cover right now. Connect an AI or change the team.'); return; }
   room.busy = { who, phase: 'cover', since: Date.now(), lines: 0, act: '', turns: 0, stop: new AbortController() }; sync();
-  if (q.text) await say('you', q.text);
+  if (q.text && !q.said) await say('you', q.text);
+  if (q.m?.wait) { delete q.m.wait; out('read', { at: q.m.at }); } // their ask waited behind a build; it is being read now
   let had = false; try { await stat(path.join(dir(g.slug), 'cover.html')); had = true; } catch {}
-  const ask2 = q.text && had ? `The player's notes on the current cover: ${q.text}\nRead cover.html and change it to match. Keep what they did not mention.` : had ? 'Make a fresh, better cover: rewrite cover.html.' : 'Make the cover.';
+  const ask2 = q.text && had ? `The player's notes on the current cover: ${q.text}\nRead cover.html and change it to match. Keep what they did not mention.` : had ? 'Make a fresh, better cover: rewrite cover.html.' : q.text ? `Make the cover. The player asked: ${q.text}` : 'Make the cover.';
   const r = await turn(who, { role: 'artist', prompt: ask2, system: COVER, cwd: dir(g.slug), effort: 'medium', on: live(who), signal: room.busy.stop.signal });
   if (room.busy.stop.signal.aborted) { await say('room', 'Stopped.'); return; }
   if (!r.ok) { await say('room', `${friend(r.who || who)} couldn't make the cover: ${String(r.error).slice(0, 160)}`); return; }
@@ -514,7 +515,7 @@ async function yell({ text, rage, said, m: queued }) {
   if (test.title && first) { g.name = String(test.title).slice(0, 40); await refolder(g); }
   if (room.busy.stat) { room.busy.stat.done = true; track('build_finished', { ...room.busy.stat, ok: !failed(test).length && !(test.errors || []).length, ms: Date.now() - started, turns: room.busy.turns, tests_passed: (test.checks || []).filter(c => c.ok !== false).length, tests_total: (test.checks || []).length }); }
   await say('room', '', { receipt: { checks: test.checks || [], skipped: test.skipped || null, errors: test.errors || [], secs: Math.round((Date.now() - started) / 1000), second: reviewed?.who || null, ok: reviewed && !reviewed.fix, fix: reviewed?.fix ? { done: !!reviewed.fixed, what: reviewed.say || '' } : null, turns: room.busy.turns, left: [...(room.busy.used || [])].map(account).filter(a => a?.energy != null).map(a => ({ name: a.name, energy: a.energy })) } });
-  if (first && g.goal !== 'roblox' && !lowOn() && test.checks?.length && !room.busy.stop.signal.aborted) room.queue.push({ cover: true, game: g, auto: true }); // one cover after the first build, if the allowance is fine
+  // No cover is made unless the player asks for one (Cover tab, or in the chat): a game can take days, and the cover is theirs to call.
   if (g.goal === 'roblox' && first) await say('room', 'The place file in Roblox Studio is the real save, so save it there too (File › Save). A copy of every script is also kept here after each change, under Versions, but going back to one doesn’t change the place in Studio yet.');
 }
 
@@ -538,9 +539,18 @@ const actions = {
   async yell({ text, rage, fresh, goal, team: crew }) {
     text = String(text || '').trim().slice(0, 4000); if (!text) throw new Error('Say something first');
     if (!room.game || fresh) await newGame(text, goal, crew); // a build elsewhere keeps going; this one waits its turn
+    const g = room.game, ask = g.ready && g.goal !== 'roblox' && !fresh ? coverAsk(text, !!g.cover) : null;
+    if (ask === 'only') { // the player asked for a cover in the chat: the Artist makes it, nobody builds
+      const here = room.busy && room.work === g;
+      const m = await say('you', text, { rage: Math.max(0, Math.min(1, Number(rage) || 0)), ...(room.busy ? { wait: true } : {}) }, g);
+      const open = here ? '' : stillOpen(g);
+      if (open) { await say('room', 'A fix is still open, so the team will finish that first, then make the cover.'); work({ text: `Before anything else, fix what is still open:\n${open}`, said: true, game: g }); }
+      work({ cover: true, text: text.slice(0, 300), said: true, m, game: g }); return;
+    }
     const job = { text, rage: Math.max(0, Math.min(1, Number(rage) || 0)), game: room.game };
     if (room.busy && room.work === room.game) chime(job).catch(e => console.error(e));
     else { if (room.busy) await say('you', text, { rage: job.rage, wait: true }, room.game).then(m => { job.said = true; job.m = m; }); work(job); }
+    if (ask === 'after') work({ cover: true, text: text.slice(0, 300), said: true, game: g }); // they asked for a cover with other changes: the cover comes once those are built
   },
   async unsend({ at }) {
     const k = room.queue.findIndex(q => q.m?.at === at); // still waiting for another game's build to finish

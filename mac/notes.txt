@@ -1,3 +1,2 @@
-Pop out the game: it floats in a small window you can drag to any corner and resize, so the chat gets the full width.
-Minimise it to a small pill that shows what the team is doing, and click the pill to bring it back.
-Each game remembers where you left it.
+Covers are made only when you ask: press Make a cover in the Cover tab, or ask for one in the chat. Nothing makes one after a build any more.
+Games without a cover show a quiet placeholder in the library until you keep one.

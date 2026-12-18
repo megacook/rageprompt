@@ -2,6 +2,10 @@
 
 Newest first. Written by mac/pack.sh from mac/notes.txt.
 
+## 0.4.6 · 2026-12-18
+- Covers are made only when you ask: press Make a cover in the Cover tab, or ask for one in the chat. Nothing makes one after a build any more.
+- Games without a cover show a quiet placeholder in the library until you keep one.
+
 ## 0.4.5 · 2026-12-17
 - Pop out the game: it floats in a small window you can drag to any corner and resize, so the chat gets the full width.
 - Minimise it to a small pill that shows what the team is doing, and click the pill to bring it back.

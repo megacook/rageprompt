@@ -138,6 +138,18 @@ GOALS.roblox = `\n\nTHE GOAL: a Roblox experience, built in Roblox Studio. It mu
 
 export const ROBLOX_CHECKER = CHECKER.replace('Read the code in the current folder. You cannot change it.', 'Read the game in Roblox Studio with the Roblox_Studio tools (script_read, search_game_tree, get_console_output; you may run a short play test with start_stop_play and stop it again). The roblox folder holds a copy of the scripts. You cannot change anything.').replace('Ignore code style', 'Check the server and client split and that the server never trusts the client. Ignore code style').replace('comments starting with >', 'comments starting with -->');
 
+// Asking for a cover in the chat: "make a cover", "the cover is too dark", "redo the key art". Not "take cover" or "a cover to hide behind".
+const COVER_NOUN = /\b(?:(?:a|the|my|our|its|new|another|game'?s?|better)\s+(?:game\s+)?cover(?!\s+(?:the|it|them|him|her|up|behind|in|with|from|system|mechanic|spot|spots|point|points|object|objects)\b)|cover\s+(?:art|image|picture|photo|pic)|key\s*art|box\s*art)\b/i;
+const COVER_VERB = /\b(?:make|draw|create|generate|design|paint|redo|remake|new|another|give|want|need|get|change|update|better|do)\b/i;
+export function coverAsk(text, has) {
+  const t = String(text || ''); if (t.length > 600 || !COVER_NOUN.test(t) || !(COVER_VERB.test(t) || has)) return null;
+  // A part that starts like an order to change the game ("add a boss", "make the frog faster") is game work; a description ("moody, at night") is a note for the cover.
+  const LEAD_IN = /^(?:(?:please|pls|also|then|and|now|ok|okay|can you|could you|would you|i want you to|let's|lets)\s+)+/i;
+  const ORDER = /^(?:add|make|fix|change|remove|delete|let|put|turn|move|speed|slow|give|stop|swap|replace|increase|decrease|lower|raise|double|halve|rename|build|create|redo|improve|tweak|show|hide)\b/i;
+  const rest = t.split(/[.;!?\n]+|,|\band\b|\bthen\b|\balso\b/i).map(x => x.trim().replace(LEAD_IN, '')).filter(x => x && !COVER_NOUN.test(x) && ORDER.test(x) && x.split(/\s+/).length > 2);
+  return rest.length ? 'after' : 'only'; // only: the message is just about the cover; after: build the rest first, then the cover
+}
+
 /* ---------- covers: key art drawn in code from the game's own world, photographed by the app ---------- */
 export const COVER = `You are the Artist making the cover for a game built in Rage Prompt: key art like a film poster or a store banner, drawn in code from the game's own world. Read the game's files first and reuse what is there: its characters, palette, sprites, shapes, light and title lettering, so the cover is unmistakably this game.
 
