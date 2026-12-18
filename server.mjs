@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ask, SEATS, ALIASES, COMPANIES, planRefused, checkAccounts, publicAccounts, account, usable, signIn, usageSnapshot, restoreUsage, readChatGPTUsage, readBalance, stopAll } from './ais.mjs';
 import { saveKey, removeKey, KEY_SHAPE } from './keys.mjs';
 import { checkTools, publicTools, toolRules, askedAssets, stripAssets, makeAssets, DEFAULT_BUDGET, toolReady } from './tools.mjs';
-import { ROUNDS, BUILDER, CHECKER, TALKER, GOALS, TOOLS, TIDIER, ROLES, LEAD, HELPER, ROBLOX_BUILDER, ROBLOX_ROUNDS, ROBLOX_CHECKER, COVER, PHONE_CHECK, coverAsk } from './rules.mjs';
+import { ROUNDS, BUILDER, CHECKER, TALKER, GOALS, TOOLS, TIDIER, ROLES, LEAD, HELPER, ROBLOX_BUILDER, ROBLOX_ROUNDS, ROBLOX_CHECKER, COVER, PHONE_CHECK, coverAsk, nextSteps, leadReply, leadBrief, talkBuild, wantsFolder } from './rules.mjs';
 import { studio, playtest, mirror } from './roblox/studio.mjs';
 import { canHear, listen } from './voice/ears.mjs';
 import { library } from './library.mjs';
@@ -148,6 +148,14 @@ async function openGame(slug) {
   if (!/^[a-z0-9-]+$/.test(slug)) throw new Error('bad name');
   room.game = room.work?.slug === slug ? room.work : JSON.parse(await readFile(file(slug), 'utf8'));
   if (!room.game.team?.length) { room.game.team = suggestTeam(); } // games made before teams
+  // The app closed (or crashed) while the team was working on this game: the player's last message never got its answer.
+  // Say so once, quietly, with a way to carry on, instead of leaving it hanging.
+  const g = room.game;
+  if (g.working && room.work?.slug !== slug && !room.queue.some(q => q.game?.slug === slug)) {
+    const job = typeof g.working === 'object' ? g.working : { cover: false, text: g.messages.findLast(m => m.who === 'you')?.text || '' };
+    delete g.working; for (const m of g.messages) if (m.wait === true) delete m.wait;
+    if (!g.messages.at(-1)?.resume) g.messages.push({ who: 'room', text: job.cover ? 'The app closed while the cover was being made, so it stopped part way.' : 'The app closed while your team was working on this, so it stopped part way.', at: Date.now(), resume: { cover: !!job.cover, text: job.text } }); await keep(g);
+  }
 }
 /* ---------- rename, archive, delete: only ever paths inside games/ and data/ ---------- */
 const TRASH = path.join(DATA, 'trash');
@@ -349,6 +357,8 @@ async function makeCover(q) {
   await say(r.who, `Here’s a cover for ${g.name}.${plain ? ' ' + plain.slice(0, 200) : ''}`, { cover });
 }
 // Everyone reads the same chat.
+// Which outside tools this computer has connected right now, for answers about sounds, models and saves.
+const studioNow = g => { const on = ['elevenlabs', 'meshy', 'blender', 'supabase'].filter(toolReady).map(t => ({ elevenlabs: 'ElevenLabs', meshy: 'Meshy', blender: 'Blender', supabase: 'Supabase' })[t]); return `Outside tools connected on this computer: ${on.length ? on.join(', ') : 'none yet'}. This game plays on: ${g.goal || 'browser'}.`; };
 const chat = n => W().messages.filter(m => m.text).slice(-(n + 8)) // every teammate speaks now, so look back a little further
   .map(m => `${m.who === 'you' ? 'Player' : m.who === 'room' ? 'App' : friend(m.who)}: ${m.text.slice(0, 600)}`).join('\n');
 // Things the player said while they were working. Handed to whoever works next.
@@ -382,7 +392,7 @@ async function yell({ text, rage, said, m: queued }) {
   const low = lowOn();
   if (low && !g.lowSaid) { g.lowSaid = true; await say('room', 'One of your AIs is close to its limit, so fewer teammates are working until it resets.'); }
   sync();
-  let order = text, plan = { asks: [], jobs: [] };
+  let order = text, plan = { asks: [], jobs: [], next: [], lead: null, views: [] };
 
   // The team talks it through in the chat: every AI turn is its own message, with who said it and in what role.
   // The plain line shows; the technical part (file lists, code notes, the Builder's order) folds under its Details.
@@ -394,11 +404,11 @@ async function yell({ text, rage, said, m: queued }) {
   const named = first ? null : mentioned(text) || (asking ? holds('lead').find(usable) || pickBuilder() : null);
   if (named) {
     phase(named, 'talk');
-    const r = await turn(named, { role: team().find(m => m.seat === named)?.role || 'teammate', prompt: `The chat so far:\n${chat(14)}\n\nYou are ${friend(named)}, the ${roleOf(named) || 'teammate'} on this team.`, system: TALKER + goal, cwd: dir(g.slug), readOnly: true, effort: 'low', on: e => e.energy && live(named)(e), signal });
+    const r = await turn(named, { role: team().find(m => m.seat === named)?.role || 'teammate', prompt: `${studioNow(g)}\n\nThe chat so far:\n${chat(14)}\n\nYou are ${friend(named)}, the ${roleOf(named) || 'teammate'} on this team.`, system: TALKER + goal, cwd: dir(g.slug), readOnly: true, effort: 'low', on: e => e.energy && live(named)(e), signal });
     if (stopped()) { await say('room', 'Stopped.'); return; }
     if (!r.ok) { await say('room', `${friend(named)} couldn't answer: ${String(r.error).slice(0, 160)}`); return; }
-    const want = r.text.match(/^\W*BUILD:\s*([\s\S]+)$/m)?.[1].trim();
-    await answer(r.who || named, clean(r.text.replace(/^\W*BUILD:[\s\S]*$/m, '')).slice(0, 500) || 'On it.', { role: team().find(m => m.seat === named)?.role });
+    const want = talkBuild(r.text), ideas = want ? [] : nextSteps(r.text.match(/^\W*NEXT:\s*(.+)$/m)?.[1]);
+    await answer(r.who || named, clean(r.text.replace(/^\W*BUILD:[\s\S]*$/m, '').replace(/^\W*(?:NEXT|FOLDER):.*$/gm, '')).slice(0, 2400) || 'On it.', { role: team().find(m => m.seat === named)?.role, answer: true, ...(ideas.length ? { next: ideas } : {}), ...(wantsFolder(r.text) ? { folder: true } : {}) });
     if (!want) return;
     order = `${want}\n\nThe player's own words: ${text}`;
   }
@@ -410,12 +420,15 @@ async function yell({ text, rage, said, m: queued }) {
     phase(lead, 'plan');
     const crew = team().filter(m => m.role !== 'lead' && m.role !== 'builder' && usable(m.seat)).map(m => `- ${m.role}: ${friend(m.seat)}`).join('\n') || '- nobody besides the Builder';
     const look = first ? null : await lookNow(g);
-    const r = await turn(lead, { role: 'lead', prompt: `Teammates you can ASK or give a JOB:\n${crew}\n${low ? 'An allowance is running low: keep it lean, the Builder alone unless a teammate is essential.\n' : ''}\nThe chat so far:\n${chat(12)}\n\n${first ? 'This is a new game, built from nothing.' : `The game already exists; read the files if you need to.\n${recent(g)}${look ? `\nA screenshot of the game as it looks now: ${look.file}` : ''}`}\nThe player's newest message:\n${text}`, system: LEAD + goal, cwd: dir(g.slug), addDir: look?.dir, readOnly: true, effort: 'low', on: e => e.energy && live(lead)(e), signal });
+    const r = await turn(lead, { role: 'lead', prompt: `${studioNow(g)}\nTeammates you can ASK or give a JOB:\n${crew}\n${low ? 'An allowance is running low: keep it lean, the Builder alone unless a teammate is essential.\n' : ''}\nThe chat so far:\n${chat(12)}\n\n${first ? 'This is a new game, built from nothing.' : `The game already exists; read the files if you need to.\n${recent(g)}${look ? `\nA screenshot of the game as it looks now: ${look.file}` : ''}`}\nThe player's newest message:\n${text}`, system: LEAD + goal, cwd: dir(g.slug), addDir: look?.dir, readOnly: true, effort: 'low', on: e => e.energy && live(lead)(e), signal });
     if (stopped()) { await say('room', 'Stopped.'); return; }
     if (r.ok) {
       const one = k => r.text.match(new RegExp(`^\\W*${k}:\\s*(.+)$`, 'm'))?.[1].trim();
+      plan.lead = r.who || lead; plan.next = nextSteps(one('NEXT'));
+      const reply = !first && leadReply(r.text);
+      if (reply) { await answer(r.who || lead, clean(reply).slice(0, 2400), { role: 'lead', answer: true, ...(plan.next.length ? { next: plan.next } : {}), ...(wantsFolder(r.text) ? { folder: true } : {}) }); return; } // a question or a chat: answered, nothing built
       const q = one('QUESTION'); if (q) { await answer(r.who || lead, clean(q), { role: 'lead' }); return; } // they answer, then it builds
-      const brief = r.text.match(/BRIEF:\s*([\s\S]*?)(?=^\W*(?:ASK|JOB|SAY|QUESTION):|(?![\s\S]))/m)?.[1].trim();
+      const brief = leadBrief(r.text); // stops at every other field, so NEXT ideas never reach the Builder
       const lines = k => [...r.text.matchAll(new RegExp(`^\\W*${k}:\\s*([a-z]+)\\s*\\|\\s*(.+)$`, 'gm'))].map(m => ({ role: m[1], text: m[2].trim() })).filter(x => !['lead', 'builder'].includes(x.role) && holds(x.role).some(usable));
       const most = team().length; // safety ceiling: everyone on the team, once
       plan.asks = lines('ASK').filter((x, i, a) => a.findIndex(y => y.role === x.role) === i).slice(0, most); plan.jobs = lines('JOB').filter(x => x.role === 'artist' || x.role === 'sound').filter((x, i, a) => a.findIndex(y => y.role === x.role) === i).slice(0, most);
@@ -423,8 +436,9 @@ async function yell({ text, rage, said, m: queued }) {
       const s = one('SAY'), handoff = [...plan.asks.map(x => ({ ...x, kind: 'ask' })), ...plan.jobs.map(x => ({ ...x, kind: 'job' }))]
         .map(x => ({ role: x.role, who: holds(x.role).find(usable), kind: x.kind, text: clean(x.text).slice(0, 220) })).filter(x => x.who);
       const builder = pickBuilder();
-      const opener = s ? clean(s) : handoff.length ? 'A few views first, then we build.' : builder && builder !== lead ? `Over to ${friend(builder)} to build it.` : 'Building it now.';
-      await answer(r.who || lead, opener, { role: 'lead', ...(handoff.length ? { handoff } : {}), more: brief ? `The plan for the Builder:\n${clean(brief)}` : '' });
+      // The Lead speaks only when it has something to tell the player (what it took them to mean). Who it asked shows in the status strip.
+      if (s) await answer(r.who || lead, clean(s), { role: 'lead', more: brief ? `The plan for the Builder:\n${clean(brief)}` : '' });
+      else if (brief) plan.views.push(`The Lead's plan:\n${clean(brief)}`);
       if (brief) order = `${brief}\n\nThe player's own words: ${text}`;
     }
   }
@@ -437,7 +451,7 @@ async function yell({ text, rage, said, m: queued }) {
     const notes = [];
     for (const [i, r] of got.entries()) {
       if (!r.ok || stopped()) continue; const a = people[i], line = r.text.match(/SAY:\s*(.+)/)?.[1], n = r.text.split(/NOTES:\s*/)[1]?.trim() || '';
-      await answer(a.who, clean(line || 'Notes for the Builder.'), { role: a.role, more: clean(n) }); // each teammate replies in their own message
+      if (line) plan.views.push(`${friend(a.who)}, ${ROLES[a.role].name}: ${clean(line)}`); // folded into the round's one message, under Details
       if (n) notes.push(`${friend(a.who)}, the ${ROLES[a.role].name}:\n${n}`);
     }
     if (notes.length) order += `\n\nYour teammates' notes. Use what helps:\n${notes.join('\n\n')}`;
@@ -451,7 +465,7 @@ async function yell({ text, rage, said, m: queued }) {
   if (!first) r = await build(takeNotes() + order, 'low');
   else for (const [i, round] of (g.goal === 'roblox' ? ROBLOX_ROUNDS : ROUNDS).entries()) {
     room.busy.round = i + 1; out('round', { n: i + 1 });
-    r = await build(takeNotes() + (i ? '' : `You are building this game from nothing, in 5 short rounds. Do only the round you are given.\n\n${order}\n\n`) + round, 'low');
+    r = await build(takeNotes() + (i ? '' : `You are building the first playable of this game from nothing, in ${(g.goal === 'roblox' ? ROBLOX_ROUNDS : ROUNDS).length} short rounds. Do only the round you are given.\n\n${order}\n\n`) + round, 'low');
     did.push(...(r.steps || [])); if (!r.ok || stopped()) break;
   }
   if (first) r.steps = did;
@@ -471,8 +485,10 @@ async function yell({ text, rage, said, m: queued }) {
     if (w.session) g.sessions[w.who] = w.session;
     if (w.ok) { const b = splitNext(w.text); if (b.text) passes.push([w.who, b.text, techy(b.more, w.steps), j.role]); }
   }
-  await answer(r.who, a.text || 'Changed it.', { role: 'builder', more: techy(a.more, r.steps), tool });
-  for (const [who, t, more, role] of passes) await answer(who, t, { role, more });
+  // One message for the round: what was built, the teammates' passes as short lines under it, and how the team planned it under Details.
+  const also = passes.map(([who, t, , role]) => ({ who, role, text: t.slice(0, 300) }));
+  const more = [techy(a.more, r.steps), ...passes.map(([who, , m, role]) => m && `${friend(who)}, ${ROLES[role].name}:\n${m}`), plan.views.length && `How the team planned it:\n${plan.views.join('\n')}`].filter(Boolean).join('\n\n');
+  await answer(r.who, a.text || 'Changed it.', { role: 'builder', more, tool, ...(also.length ? { also } : {}) });
   sync();
 
 
@@ -491,8 +507,9 @@ async function yell({ text, rage, said, m: queued }) {
       // The Tester reports back either way. When the app couldn't run the game, the Tester only read the code: a model
       // still tends to say "it plays cleanly", so its happy line is replaced by a plain one, and the tag says what it did.
       const blind = !!test.skipped && !errorText(test);
-      if (blind && !reviewed.fix) await say(c.who, 'The app couldn’t run it this time, so I only read the code. Nothing in it looks wrong to me. Play it to be sure.', { role: 'tester', verdict: 'read' });
-      else if (line) await say(c.who, clean(line), { role: 'tester', verdict: reviewed.fix ? 'fix' : 'ok', more: reviewed.fix ? clean(reviewed.notes) : '' });
+      // It only takes a chat message when it wants a fix; a clean read is one quiet line in the round's result.
+      reviewed.blind = blind;
+      if (reviewed.fix && line) await say(c.who, clean(line), { role: 'tester', verdict: 'fix', more: clean(reviewed.notes) });
     }
   }
   for (let n = 0; (n < 2 || room.notes.length) && n < 6 && !stopped(); n++) {
@@ -514,8 +531,10 @@ async function yell({ text, rage, said, m: queued }) {
   g.saves.push({ hash, note: text.slice(0, 120), at: Date.now(), thumb: thumb || g.saves.at(-1)?.thumb || null });
   if (test.title && first) { g.name = String(test.title).slice(0, 40); await refolder(g); }
   if (room.busy.stat) { room.busy.stat.done = true; track('build_finished', { ...room.busy.stat, ok: !failed(test).length && !(test.errors || []).length, ms: Date.now() - started, turns: room.busy.turns, tests_passed: (test.checks || []).filter(c => c.ok !== false).length, tests_total: (test.checks || []).length }); }
-  await say('room', '', { receipt: { checks: test.checks || [], skipped: test.skipped || null, errors: test.errors || [], secs: Math.round((Date.now() - started) / 1000), second: reviewed?.who || null, ok: reviewed && !reviewed.fix, fix: reviewed?.fix ? { done: !!reviewed.fixed, what: reviewed.say || '' } : null, turns: room.busy.turns, left: [...(room.busy.used || [])].map(account).filter(a => a?.energy != null).map(a => ({ name: a.name, energy: a.energy })) } });
+  await say('room', '', { receipt: { checks: test.checks || [], skipped: test.skipped || null, errors: test.errors || [], secs: Math.round((Date.now() - started) / 1000), second: reviewed?.who || null, ok: reviewed && !reviewed.fix, read: !!reviewed?.blind, fix: reviewed?.fix ? { done: !!reviewed.fixed, what: reviewed.say || '' } : null, turns: room.busy.turns, left: [...(room.busy.used || [])].map(account).filter(a => a?.energy != null).map(a => ({ name: a.name, energy: a.energy })) } });
   // No cover is made unless the player asks for one (Cover tab, or in the chat): a game can take days, and the cover is theirs to call.
+  // The Lead's next steps, as buttons the player can tap. Not while a fix is still open: that comes first.
+  if (plan.next.length && plan.lead && !stopped() && !stillOpen(g)) await say(plan.lead, '', { role: 'lead', next: plan.next });
   if (g.goal === 'roblox' && first) await say('room', 'The place file in Roblox Studio is the real save, so save it there too (File › Save). A copy of every script is also kept here after each change, under Versions, but going back to one doesn’t change the place in Studio yet.');
 }
 
@@ -525,11 +544,15 @@ async function work(job) {
   room.working = true;
   while (room.queue.length) {
     const q = room.queue.shift(); room.work = q.game || room.game; if (!room.work) continue; sync(); // every screen learns which game is building
+    const wg = room.work;
+    // The game's folder was moved or deleted outside the app: say so plainly instead of an AI failing with a system error.
+    if (!(await stat(dir(wg.slug)).then(x => x.isDirectory(), () => false))) { if (q.text && !q.said) await say('you', q.text, { rage: q.rage || 0 }, wg); await say('room', `Rage Prompt can’t find this game’s folder${wg.folder ? ` (it was at ${wg.folder})` : ''}. If you moved or renamed it, put it back where it was, then send your message again.`, {}, wg); room.work = null; sync(); continue; }
+    wg.working = { at: Date.now(), cover: !!q.cover, text: String(q.text || '').slice(0, 4000) }; await keep(wg); // if the app closes now, opening the game says so, and Carry on knows what it was doing
     try { await (q.cover ? makeCover(q) : yell(q)); } catch (e) { console.error(e); if (W()) await say('room', 'Something went wrong in the app itself: ' + e.message.slice(0, 200)); }
     const b = room.busy?.stat; if (b && !b.done) track('build_finished', { ...b, ok: false, ms: Date.now() - b.t, turns: room.busy.turns }); // stopped or failed part-way
     if (!q.cover && room.notes.length) room.queue.unshift({ text: readNotes().map(n => n.text).join('\n'), rage: q.rage, said: true, game: q.game });
     if (room.busy?.live && room.work) room.last[room.work.slug] = { since: room.busy.since, live: room.busy.live };
-    room.busy = null; await keep(); room.work = null; sync(); send('idle');
+    delete wg.working; room.busy = null; await keep(wg); await keep(); room.work = null; sync(); send('idle');
   }
   room.working = false;
 }
@@ -577,6 +600,14 @@ const actions = {
   },
   async open({ slug }) { leaving(slug); await openGame(slug); sync(); if (room.game.goal === 'roblox') studio().then(st => { room.studio = st; sync(); }); },
   async close() { leaving(null); room.game = null; sync(); },
+  async resume() { // carry on with the message the app closed on
+    const g = room.game, i = g?.messages.findLastIndex(m => m.resume); if (i == null || i < 0) return { ok: false };
+    const [note] = g.messages.splice(i, 1), job = typeof note.resume === 'object' ? note.resume : { cover: false, text: g.messages.findLast(x => x.who === 'you')?.text || '' }; await keep(g); sync();
+    if (room.work === g || room.queue.some(q => q.game === g)) return { ok: false };
+    if (job.cover) { work({ cover: true, text: job.text, said: true, game: g }); return { ok: true }; } // the cover it was making, with the player's notes if any
+    if (!job.text) return { ok: false };
+    work({ text: job.text, said: true, game: g }); return { ok: true };
+  },
   async face({ shape, colour }) {
     if (!room.game || !/^[a-z0-9-]{1,80}$/.test(shape) || !/^#[0-9a-f]{6}$/.test(colour)) return;
     room.game.face = { shape, colour }; await keep(room.game); sync();

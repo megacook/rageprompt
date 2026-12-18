@@ -66,7 +66,7 @@ const KIT = {
 export const SHAPES = Object.keys(GAMES), COLOURS = ['#f2a5bd', '#f3a883', '#ecd082', '#95d8bd', '#93c5f0', '#a3b3f3', '#bda6ee'];
 const WORDS = [['fox', /fox|wolf|dog/], ['car', /\bcar|rac(e|ing)|drift|drive|street|road/], ['zombie', /zombie|undead|infect/], ['rocket', /space|rocket|alien|galax|planet|ship/], ['ghost', /ghost|haunt|horror|scar|spook/], ['cat', /\bcat|kitten/], ['squid', /ocean|sea\b|fish|water|swim|squid/], ['mushroom', /mushroom|fairy|goblin/], ['castle', /castle|king|queen|tower|dragon|knight/], ['island', /island|float|sky|craft/], ['tree', /forest|tree|farm|garden|jungle/], ['skull', /skull|pirate|dead|boss|kill|dungeon/], ['gem', /gem|mine|puzzle|crystal|jewel|match/], ['shield', /quest|rpg|war|battle|sword|hero|fight/], ['heart', /love|dat(e|ing)|heart|pet/], ['star', /star|moon|magic/]];
 const HOME = { fox: '#f3a883', car: '#f2a5bd', zombie: '#95d8bd', tree: '#95d8bd', star: '#ecd082', island: '#95d8bd', squid: '#bda6ee', ghost: '#bda6ee' };
-const hash = t => { let n = 2166136261; for (const c of t) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; };
+const hash = t => { let n = 2166136261; for (const c of String(t ?? '')) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return n >>> 0; };
 // No matching picture? The name itself grows a little monster, always the same one.
 function monster(a, C, seed) {
   let s = hash(seed) || 1; const r = (lo, hi) => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9) >>> 0; return lo + s / 4294967296 * (hi - lo); }, pick = n => Math.floor(r(0, n));
@@ -83,7 +83,7 @@ function sheet(frames, size) {
   const box = document.createElement('span'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 16 * frames.length; c.height = 16; box.className = 'px'; box.ariaHidden = 'true'; box.style.setProperty('--s', size + 'px'); box.style.setProperty('--n', frames.length);
   frames.forEach((g, k) => g.forEach((v, i) => { if (v) { x.fillStyle = v; x.fillRect(k * 16 + i % 16, Math.floor(i / 16), 1, 1); } })); box.append(c); return box;
 }
-export const aiFace = (id, colour, size = 32) => { const b = sheet([0, 1, 2].map(f => buddy(id, colour, f)), size); b.classList.add('alive'); b.style.setProperty('--wait', -(hash(id) % 40) / 10 + 's'); return b; };
+export const aiFace = (id, colour, size = 32) => { id = String(id || 'ai'); colour = colour || '#c9c4d6'; const b = sheet([0, 1, 2].map(f => buddy(id, colour, f)), size); b.classList.add('alive'); b.style.setProperty('--wait', -(hash(id) % 40) / 10 + 's'); return b; };
 export const guess = name => { const t = name.toLowerCase(), hit = WORDS.find(([, re]) => re.test(t))?.[0]; return { shape: hit || 'x' + t.replace(/[^a-z0-9]/g, '').slice(0, 24), colour: HOME[hit] || COLOURS[hash(t) % COLOURS.length] }; };
 export const gameFace = (game, size = 32) => { const f = game.face || guess(game.name + ' ' + (game.slug || '').replace(/-/g, ' ')), a = new Art(), C = ramp(f.colour); return sheet([plain(GAMES[f.shape] ? GAMES[f.shape](a, C) : monster(a, C, f.shape))], size); };
 export const kitFace = (id, colour, size = 64) => sheet([plain(KIT[id](new Art(), ramp(colour)))], size);

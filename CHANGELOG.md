@@ -2,6 +2,11 @@
 
 Newest first. Written by mac/pack.sh from mac/notes.txt.
 
+## 0.4.7 · 2026-12-18
+- Your first message now builds a first playable you can grow, and after each round the Lead suggests what to do next. Tap one to send it.
+- Ask the team anything about making your game, like where to get sounds or models, and get a real answer with links. Nothing gets built unless you ask.
+- Fewer, clearer messages per round. If the app closes mid-build, Carry on picks it up again.
+
 ## 0.4.6 · 2026-12-18
 - Covers are made only when you ask: press Make a cover in the Cover tab, or ask for one in the chat. Nothing makes one after a build any more.
 - Games without a cover show a quiet placeholder in the library until you keep one.

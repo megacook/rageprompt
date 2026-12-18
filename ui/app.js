@@ -355,7 +355,7 @@ function stageNote() {
   if (!anyOn()) return say('Connect an AI to start building.', 'Connect AIs', openHire);
   say(S.busy ? 'Your team is working on the first version.' : 'Nothing to play yet. Tell your team what to make.');
 }
-const ROUND = [, 'Painting the world', 'Adding the player', 'Adding danger and goals', 'Adding light and sound', 'Finishing touches'];
+const ROUND = [, 'Painting the world', 'Adding the player', 'Making it playable'];
 // Roblox games have no browser preview: the stage shows the build streaming into Studio, and how to connect Studio if it isn't.
 const STUDIO_HINT = { 'not-installed': [sys('Roblox Studio isn’t on this Mac'), 'Install it free from roblox.com/create and sign in. Then press Check again.'], 'not-connected': ['Studio isn’t connected', 'Open Studio with a place open. In the Assistant panel choose … › Manage MCP Servers and switch on “Enable Studio as MCP server”.'] };
 function studioView(g, b, rbx) {
@@ -377,10 +377,10 @@ function stage() {
   studioView(g, b, rbx); $('coverb').hidden = !(g?.ready && !rbx); $('coverb').disabled = false; $('coverb').removeAttribute('title'); if (onPane === 'cover') coverView();
   if (!b) return;
   const n = name(b.who), secs = Math.round((Date.now() - b.since) / 1000), time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const line = { plan: `${n} is planning it`, think: 'The team is talking it over', talk: `${n} is thinking about your idea`, build: first ? `${n} is building your game` : `${n} is changing it`, fix: `${n} is fixing it`, test: 'Testing it', check: `${n} is checking the work`, cover: `${n} is making the cover`, shoot: 'Photographing the cover' }[b.phase];
+  const line = { plan: `${n} is planning it`, think: 'The team is talking it over', talk: `${n} is thinking about your idea`, build: first ? `${n} is building the first playable` : `${n} is changing it`, fix: `${n} is fixing it`, test: 'Testing it', check: `${n} is checking the work`, cover: `${n} is making the cover`, shoot: 'Photographing the cover' }[b.phase];
   $('stext').textContent = first || !line ? time : `${line} · ${time}`; // a phase with no words yet shows just the time
   if ($('mwho').textContent !== line) { $('mwho').textContent = line; Lines.hit(.6); move($('mwho'), [{ opacity: 0, transform: 'translateX(-26px) skewX(-14deg)' }, { opacity: 1, transform: 'none' }], 380); }
-  $('mlines').textContent = b.lines ? `${ROUND[b.round] || 'Getting started'} · ${b.lines} lines` : b.act === 'Planning' ? 'Planning it out. The first build usually takes 5 to 10 minutes' : 'The first build usually takes 5 to 10 minutes. Keep chatting while they work';
+  $('mlines').textContent = b.lines ? `${ROUND[b.round] || 'Getting started'} · ${b.lines} lines` : b.act === 'Planning' ? 'Planning it out. The first playable usually takes a few minutes' : 'The first playable usually takes a few minutes. Keep chatting while they work';
 }
 setInterval(() => S?.busy && stage(), 1000);
 
@@ -468,6 +468,12 @@ $('ignore').onclick = () => { $('broke').hidden = true; };
 
 /* ---------- the conversation ---------- */
 // One calm line first. Everything technical folds away underneath.
+// A teammate's words with any https link made clickable (it opens in the browser). Built from text nodes, never HTML.
+function rich(t) {
+  t = String(t ?? ''); const out = []; let at = 0;
+  for (const m of t.matchAll(/https:\/\/[^\s<>"'()]+/g)) { const url = m[0].replace(/[.,;:!?]+$/, ''); out.push(t.slice(at, m.index), h('a', { href: url, target: '_blank', rel: 'noopener', className: 'tlink', textContent: url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '') })); at = m.index + url.length; }
+  out.push(t.slice(at)); return out.filter(x => x !== '');
+}
 function brief(t) {
   if (t.length < 320) return [t, '']; let cut = 0; for (const m of t.matchAll(/[.!?](?=\s)/g)) { if (m.index > 280 && cut) break; cut = m.index + 1; if (cut > 280) break; }
   return cut ? [t.slice(0, cut), t.slice(cut).trim()] : [t, ''];
@@ -488,14 +494,20 @@ function bit(m) {
     const r = m.receipt, cost = r.turns ? [`${r.turns} AI turn${r.turns > 1 ? 's' : ''}`, ...(r.left || []).map(a => `${a.name} ${a.energy}% left`)].join(' · ') : '', mins = r.secs > 90 ? `${Math.round(r.secs / 60)} min` : `${r.secs} sec`, bad = r.checks.filter(c => c.ok === false).length, good = r.checks.filter(c => c.ok).length;
     const open = r.fix && !r.fix.done, head = r.skipped ? 'Not tested' : bad ? `${bad} of ${r.checks.length} tests failed` : open ? `${r.checks.length} tests · 1 fix open` : `Passed ${good} of ${r.checks.length} tests`;
     const list = h('ul', {}, ...r.checks.map(c => h('li', { className: c.ok === false ? 'bad' : '' }, h('span', { textContent: c.ok === false ? '✕' : c.ok ? '✓' : '–' }), c.ok === null ? `${c.name}: couldn't tell` : c.name + (c.ok === false && c.why ? `: ${c.why}` : ''))));
-    const box = h('div', { className: 'm receipt' }, fold(`${head} · saved · ${mins}`, cost ? h('p', { className: 'cost', textContent: cost + (r.ok ? `. ${name(r.second)} checked it` : '') }) : null, r.skipped ? h('p', { textContent: r.skipped }) : list, r.skipped ? null : h('p', { textContent: 'The app plays it for a few seconds. How it feels is yours to judge.' }))); if (bad) box.classList.add('bad'); const state = r.skipped || open ? 'wait' : bad ? 'no' : 'yes', dot = h('span', { className: 'rdot ' + state, ariaHidden: 'true' }); if (state === 'yes') dot.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.2l2 2 4-4.4"/></svg>';
+    const box = h('div', { className: 'm receipt' }, fold(`${head} · saved · ${mins}`, cost ? h('p', { className: 'cost', textContent: cost + (r.ok ? `. ${name(r.second)} ${r.read ? 'only read the code' : 'checked it'}` : '') }) : null, r.skipped ? h('p', { textContent: r.skipped }) : list, r.skipped ? null : h('p', { textContent: 'The app plays it for a few seconds. How it feels is yours to judge.' }))); if (bad) box.classList.add('bad'); const state = r.skipped || open ? 'wait' : bad ? 'no' : 'yes', dot = h('span', { className: 'rdot ' + state, ariaHidden: 'true' }); if (state === 'yes') dot.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.2l2 2 4-4.4"/></svg>';
     box.querySelector('summary').prepend(dot); if (open) box.classList.add('open-fix');
     return box;
   }
   if (m.who === 'you') { const e = h('div', { className: 'm you' }, h('p', { textContent: m.text }), m.wait ? waiting(m) : null); e.dataset.at = m.at; e.style.setProperty('--r', m.rage || 0); return e; }
-  if (m.who === 'room') return h('div', { className: 'm room-says' }, h('p', { textContent: m.text }));
-  const b = h('b', { textContent: name(m.who) }), [line, rest] = m.cover ? [plainCover(m.text, S.game), ''] : brief(m.text), more = [rest, m.more].filter(Boolean).join('\n\n'); b.style.setProperty('--c', tint(m.who));
-  const e = h('div', { className: 'm ai' + (m.role ? ' r-' + m.role : '') }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, roleTag(m.role), m.verdict ? (keysOnly(m) ? h('span', { className: 'tag quiet', textContent: 'Note' }) : h('span', { className: 'tag', textContent: m.verdict === 'fix' ? 'Wants a fix' : m.verdict === 'read' ? 'Only read the code' : 'Happy with it' })) : null), h('p', { className: 'say', textContent: line }), m.handoff?.length ? handoff(m.handoff) : null, more ? fold('Details', h('p', { className: 'techy', textContent: more })) : null, m.tool && !m.tool.off ? powerup(m.tool) : null, m.cover ? coverCard(m) : null); e.dataset.ai = m.at; return e;
+  if (m.who === 'room') return h('div', { className: 'm room-says' + (m.resume ? ' resume' : '') }, h('p', { textContent: m.text }), m.resume ? h('div', { className: 'steps' }, h('button', { type: 'button', textContent: 'Carry on', onclick: async e => { e.currentTarget.closest('.m').remove(); if (!(await go('resume'))?.ok) toast('Couldn’t pick it up again. Send it once more.'); } })) : null);
+  const steps = l => h('div', { className: 'steps' }, ...l.map(t => h('button', { type: 'button', textContent: t, onclick: () => yell(t, 0) })));
+  if (m.next?.length && !m.text) { // the Lead's next steps: tap one to send it. They fold away once the player says anything.
+    const b = h('b', { textContent: name(m.who) }); b.style.setProperty('--c', tint(m.who));
+    return h('div', { className: 'm ai nextup' }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, roleTag(m.role), h('span', { className: 'tag quiet', textContent: 'Next up' })),
+      steps(m.next));
+  }
+  const b = h('b', { textContent: name(m.who) }), [line, rest] = m.cover ? [plainCover(m.text, S.game), ''] : m.answer ? [m.text, ''] : brief(m.text), more = [rest, m.more].filter(Boolean).join('\n\n'); b.style.setProperty('--c', tint(m.who));
+  const e = h('div', { className: 'm ai' + (m.role ? ' r-' + m.role : '') }, aiFace(m.who, tint(m.who), 16), h('p', {}, b, roleTag(m.role), m.verdict ? (keysOnly(m) ? h('span', { className: 'tag quiet', textContent: 'Note' }) : h('span', { className: 'tag', textContent: m.verdict === 'fix' ? 'Wants a fix' : m.verdict === 'read' ? 'Only read the code' : 'Happy with it' })) : null), h('p', { className: 'say' + (m.answer ? ' answer' : '') }, ...rich(line)), m.folder && S.game ? h('div', { className: 'steps keep' }, h('button', { type: 'button', textContent: sys('Show in Finder'), onclick: () => go('reveal', { slug: S.game.slug }) })) : null, m.handoff?.length ? handoff(m.handoff) : null, m.also?.length ? handoff(m.also) : null, m.next?.length ? steps(m.next) : null, more ? fold('Details', h('p', { className: 'techy', textContent: more })) : null, m.tool && !m.tool.off ? powerup(m.tool) : null, m.cover ? coverCard(m) : null); e.dataset.ai = m.at; return e;
 }
 // A cover in the chat: both shapes, Keep, or say what to change for another pass.
 // Older cover replies talked about files; the player only ever sees plain sentences about the picture.
